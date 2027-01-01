@@ -2,10 +2,12 @@
 """Make the other forms of the doubled modules out of narrow/, their only source.
 
     python3 -I tools/make-wide [16] [--tree DIR] [--check]
+    python3 -I tools/make-wide control DIRECTORY [--tree DIR]
 
 Without a number it writes wide/, whose places are of 64 bits; with 16 it writes tests/tiny/, whose edge a test can reach. Two things change:
 in `use` lines `narrow.` becomes the other form's name, and in narrow/place/place.lu the lines between the marks become the other width's,
-which stand here. Everything else is the same, byte for byte. With --check nothing is written, and what is there must be what would be.
+which stand here. Everything else is the same, byte for byte. `control` writes the package into a directory outside of it, with a second copy of the ordinary form in the place of the wide one:
+places of 32 bits in wide/ too. tools/check-widths measures against that. With --check nothing is written, and what is there must be what would be.
 """
 import argparse
 import re
@@ -45,7 +47,7 @@ pub fn of(n: int) -> Place { n as u16 as Place }
 /// The number of a place.
 pub fn number(p: Place) -> int { p as u16 as int }
 '''
-# The form "32" is a second copy of the ordinary one in the place of the wide one: tools/check-widths measures against it, and nothing commits it.
+# The form "32" is that of the control.
 FORMS = {"64": ("wide", "wide.", WIDE), "16": ("tests/tiny", "tests.tiny.", TINY), "32": ("wide", "wide.", "")}
 
 
@@ -90,13 +92,28 @@ def make(tree, form):
     return len(files)
 
 
+def control(tree, home):
+    """Write the package with two forms of 32 bits, never into the repository."""
+    if home.is_relative_to(ROOT) and not home.is_relative_to(ROOT / ".work") or home.is_relative_to(tree):
+        raise SystemExit("FAIL the control is not written into the repository")
+    shutil.copytree(tree, home, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".*", "wide", "tests", "bench", "tools", "docs"))
+    make(home, "32")
+    return make(home, "16")
+
+
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("width", nargs="?", choices=("16", "64"), default="64")
+    p.add_argument("width", nargs="?", choices=("16", "64", "control"), default="64")
+    p.add_argument("directory", nargs="?", type=Path)
     p.add_argument("--tree", type=Path, default=ROOT)
     p.add_argument("--check", action="store_true")
     a = p.parse_args()
     tree = a.tree.resolve()
+    if (a.width == "control") != (a.directory is not None) or a.check and a.directory:
+        p.error("`control`, and it alone, wants a directory")
+    if a.directory:
+        print(f"{a.directory}: {control(tree, a.directory.resolve())} files in each form")
+        return 0
     if a.check:
         bad = wrong(tree, a.width)
         for x in bad:
