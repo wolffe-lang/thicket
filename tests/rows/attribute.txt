@@ -201,7 +201,7 @@ first_attribute 1
 note 1 2
 = 10 0 0 0
 notes
-= 2 in use, 2 made, 16 slots
+= 2 in use, 2 made, 1 entries
 check
 = sound
 drop 2 @AT_CLASS

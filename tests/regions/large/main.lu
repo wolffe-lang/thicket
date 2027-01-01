@@ -75,22 +75,6 @@ fn wide(n: int) {
     print("{document.first(d, 0)} {walk(d, 0)} {sound(d)}")
 }
 
-/// How many steps all notes together are behind the slots in which the search for them begins.
-fn behind(d: document.Doc) -> int {
-    var bits: int = 0
-    while 1 << bits < d.note_at.len { bits += 1 }
-    var steps: int = 0
-    for at in 0..d.note_at.len {
-        let i = place.number(d.note_at[at])
-        if i == 0 || i == place.IMPOSSIBLE then continue
-        let product: wrapping[u64] = place.number(d.notes[i - 1].node) as u64 as wrapping[u64] *
-            11400714819323198485
-        let begin = (product >> (64 - bits) as wrapping[u64]) as int
-        steps += (at - begin + d.note_at.len) % d.note_at.len
-    }
-    steps
-}
-
 fn many(n: int, order: int) {
     var d = document.doc(names.no_guess())
     for _ in 0..n { let _ = document.element(mut d, names.P) }
@@ -103,9 +87,7 @@ fn many(n: int, order: int) {
         let i = document.note_of(d, e, 1)
         if i < 0 || document.note_field(d, i, 0) != e { wrong += 1 }
     }
-    print(
-        "{wrong} wrong, {d.notes.len} notes, {d.note_at.len} slots, {behind(d)} steps, {sound(d)}",
-    )
+    print("{wrong} wrong, {d.notes.len} notes, {document.note_forks(d)} entries, {sound(d)}")
 }
 
 /// Each of the nodes once in every round of so many, which must be a power of 2, and in no even steps: of nodes that are, hardly two begin in one slot.
@@ -123,7 +105,9 @@ fn come(n: int, live: int) {
         if i >= live && document.note_drop(mut d, scattered(i - live, nodes), 1) { gone += 1 }
         document.note_add(mut d, scattered(i, nodes), 1, i % 1000, 0, 0, 0)
     }
-    print("{gone} gone, {d.noted} in use, {d.notes.len} notes, {d.note_at.len} slots, {sound(d)}")
+    print(
+        "{gone} gone, {d.noted} in use, {d.notes.len} notes, {document.note_forks(d)} entries, {sound(d)}",
+    )
 }
 
 /// Says "within", or the bytes of the region and the most that they may be: what the tables need and 8 KiB, or three times as much for a list that had to grow.

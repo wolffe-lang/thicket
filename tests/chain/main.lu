@@ -252,7 +252,7 @@ fn ask(mut d: document.Doc, line: str, w: List[str], a: int, b: int) {
                 )
             }
         },
-        "notes" => print("{d.noted} in use, {d.notes.len} made, {d.note_at.len} slots"),
+        "notes" => print("{d.noted} in use, {d.notes.len} made, {document.note_forks(d)} entries"),
         _ => print("there is no call {line}"),
     }
 }

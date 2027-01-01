@@ -130,6 +130,9 @@ pub(pkg) fn note_field(d: Doc, i: int, field: int) -> int {
     )
 }
 
+/// How many entries the tree that finds the nodes with notes has. There is none yet.
+pub(pkg) fn note_forks(d: Doc) -> int { -7 }
+
 /// Drops a node's note of a kind; false if there is none.
 pub(pkg) fn note_drop(mut d: Doc, n: int, what: int) -> bool {
     let i = note_of(d, n, what)
