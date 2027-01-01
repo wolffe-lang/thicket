@@ -85,6 +85,13 @@ def listed(page):
     return {k: sorted(v) + (list(ALONE) if k == "NONE" else []) for k, v in found.items()}
 
 
+def quoted(page):
+    """Every text in quotes in the rules for building the tree that could be a name."""
+    rules = page[page.index("<h4 id=tree-construction>"):]
+    rules = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", rules[:rules.index("<h4 ", 4)])))
+    return set(re.findall(r'"([A-Za-z][A-Za-z0-9:-]*)"', rules))
+
+
 def made(found):
     every = [(space, x) for space in SPACES for x in found[space]]
     text, places = "".join(x for _, x in every), []
@@ -127,6 +134,10 @@ def main():
     constants = re.findall(r"(?m)^pub const (\w+)", text)
     if len(constants) != len(set(constants)):
         raise SystemExit(f"FAIL two names have one constant: {sorted({x for x in constants if constants.count(x) > 1})}")
+    first = (ROOT / "tests/rules.txt").read_text().split("\n\n")[1]
+    there = {y for x in first.split("\n") if x and x[0] != "#" for y in x.split()[1:]}
+    if there != quoted(data.decode()):
+        raise SystemExit(f"FAIL tests/rules.txt and the page differ in {sorted(there ^ quoted(data.decode()))}")
     if a.check:
         good = file.exists() and file.read_text() == text
         print("GREEN names/list.lu" if good else "RED names/list.lu is not what would be made")
