@@ -1,0 +1,45 @@
+# What a document asked for and thicket does not do: what, the name, how often, the first node.
+
+[lack.counts]
+lacks
+= 0
+element @P
+= 1
+lack 3 @AT_CLASS 1
+lack 3 @AT_CLASS 1
+lack 4 @AT_CLASS 1
+lack 3 @AT_ID 1
+lack 3 @AT_CLASS 1
+lack 3 -1 0
+lack 3 -1 0
+lacks
+= 4
+lack_at 0
+= 3 @AT_CLASS 3 1
+lack_at 1
+= 4 @AT_CLASS 1 1
+lack_at 2
+= 3 @AT_ID 1 1
+lack_at 3
+= 3 -1 2 0
+
+[lack.first-node]
+element @P
+= 1
+element @Q
+= 2
+name_of 0 :x-y
+= +0
+lack 1 +0 2
+lack 1 +0 1
+lack_at 0
+= 1 +0 2 2
+
+[lack.changes-nothing]
+element @P
+= 1
+each
+lack 1 @P 1
+=   1 sound
+lacks
+= 1

@@ -153,3 +153,62 @@ append 2 4
 spoil bits 1 33
 check
 = broken 6
+
+[check.3.value]
+element @P
+= 1
+add 1 @AT_CLASS :é
+= true
+add 1 @AT_ID :i
+= true
+check
+= sound
+spoil value_from 0 1
+check
+= broken 3
+
+[check.4.twice]
+element @P
+= 1
+add 1 @AT_CLASS :é
+= true
+add 1 @AT_ID :i
+= true
+check
+= sound
+spoil attribute_name 0 @AT_ID
+check
+= broken 4
+
+[check.4.no-last]
+element @P
+= 1
+add 1 @AT_CLASS :é
+= true
+add 1 @AT_ID :i
+= true
+check
+= sound
+spoil attribute_name 1 @AT_ID
+check
+= broken 4
+
+[check.4.no-value]
+element @P
+= 1
+add 1 @AT_CLASS :é
+= true
+add 1 @AT_ID :i
+= true
+check
+= sound
+spoil attribute_value 0 2
+check
+= broken 4
+
+[check.4.bit]
+element @P
+= 1
+spoil bits 1 25
+check
+= broken 4

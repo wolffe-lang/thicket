@@ -608,6 +608,38 @@ set_mode 1
 =   15 sound
 set_mode 1
 =   15 sound
+name_of 0 :data-x
+= +0
+=   15 sound
+value_of :v
+= 0
+=   15 sound
+add 6 +0 :v
+= true
+=   16 sound
+add 6 +0 :w
+= false
+=   16 sound
+put 6 @AT_ID 0
+= true
+=   17 sound
+put 6 @AT_ID 0
+= false
+=   17 sound
+set 6 @AT_ID :v
+=   17 sound
+set 6 @AT_ID :w
+=   18 sound
+set 6 @AT_CLASS :v
+=   19 sound
+drop 6 @AT_CLASS
+= true
+=   20 sound
+drop 6 @AT_CLASS
+= false
+=   20 sound
+lack 1 @P 6
+=   20 sound
 
 [tree.dump-of]
 element @P

@@ -1,0 +1,427 @@
+# Attributes and their values. `attributes` shows an element's in order, each as the number of its name, which is `+` and a number for one that is not in the
+# fixed list, and the number of its value.
+
+[attribute.none]
+element @P
+= 1
+first_attribute 1
+= -1
+attribute 1 @AT_CLASS
+= -1
+attributes 1
+= none
+first_attribute 0
+= -1
+attribute 0 @AT_CLASS
+= -1
+
+[attribute.first-wins]
+element @P
+= 1
+add 1 @AT_CLASS :x
+= true
+add 1 @AT_CLASS :y
+= false
+attributes 1
+= @AT_CLASS=0
+attribute 1 @AT_CLASS
+= 0
+value 0
+= "x"
+# The value that was not taken was not made either.
+value_of :z
+= 1
+dump 1
+= | <p>
+= |   class="x"
+= (20 bytes)
+
+[attribute.set]
+element @P
+= 1
+add 1 @AT_CLASS :x
+= true
+add 1 @AT_ID :i
+= true
+set 1 @AT_CLASS :y
+attributes 1
+= @AT_CLASS=2 @AT_ID=1
+value 2
+= "y"
+set 1 @AT_ID :y
+attributes 1
+= @AT_CLASS=2 @AT_ID=2
+
+[attribute.set-new]
+element @P
+= 1
+set 1 @AT_CLASS :x
+set 1 @AT_ID :i
+attributes 1
+= @AT_CLASS=0 @AT_ID=1
+check
+= sound
+
+[attribute.drop-first]
+element @P
+= 1
+add 1 @AT_CLASS :x
+= true
+add 1 @AT_ID :i
+= true
+add 1 @AT_HREF :h
+= true
+drop 1 @AT_CLASS
+= true
+attributes 1
+= @AT_ID=1 @AT_HREF=2
+drop 1 @AT_CLASS
+= false
+check
+= sound
+
+[attribute.drop-last]
+element @P
+= 1
+add 1 @AT_CLASS :x
+= true
+add 1 @AT_ID :i
+= true
+add 1 @AT_HREF :h
+= true
+element @Q
+= 2
+add 2 @AT_TITLE :t
+= true
+drop 1 @AT_HREF
+= true
+attributes 1
+= @AT_CLASS=0 @AT_ID=1
+attributes 2
+= @AT_TITLE=3
+check
+= sound
+add 1 @AT_LANG :l
+= true
+attributes 1
+= @AT_CLASS=0 @AT_ID=1 @AT_LANG=4
+attributes 2
+= @AT_TITLE=3
+check
+= sound
+
+[attribute.drop-only]
+element @P
+= 1
+add 1 @AT_CLASS :x
+= true
+drop 1 @AT_CLASS
+= true
+first_attribute 1
+= -1
+attributes 1
+= none
+check
+= sound
+add 1 @AT_ID :i
+= true
+attributes 1
+= @AT_ID=1
+check
+= sound
+
+[attribute.equal-values-one-number]
+element @P
+= 1
+element @Q
+= 2
+add 1 @AT_CLASS :x y
+= true
+add 2 @AT_CLASS :x y
+= true
+add 2 @AT_ID :x
+= true
+add 1 @AT_TITLE :
+= true
+add 2 @AT_TITLE :
+= true
+attributes 1
+= @AT_CLASS=0 @AT_TITLE=2
+attributes 2
+= @AT_CLASS=0 @AT_ID=1 @AT_TITLE=2
+value 2
+= ""
+value_is 0 :x y
+= true
+value_is 0 :x
+= false
+value_is 1 :x y
+= false
+value_is 2 :
+= true
+
+# Two elements that get attributes by turns: a run that cannot grow where it is moves behind all others, and takes as much room again as it then has.
+[attribute.moves]
+element @P
+= 1
+element @Q
+= 2
+add 1 @AT_CLASS :x
+= true
+add 2 @AT_CLASS :y
+= true
+first_attribute 1
+= 0
+first_attribute 2
+= 1
+add 1 @AT_ID :z
+= true
+first_attribute 1
+= 2
+note 1 2
+= 4 0 0 0
+add 1 @AT_HREF :z
+= true
+add 1 @AT_LANG :z
+= true
+first_attribute 1
+= 2
+add 2 @AT_ID :z
+= true
+first_attribute 2
+= 6
+attributes 1
+= @AT_CLASS=0 @AT_ID=2 @AT_HREF=2 @AT_LANG=2
+attributes 2
+= @AT_CLASS=1 @AT_ID=2
+add 1 @AT_TITLE :z
+= true
+first_attribute 1
+= 10
+note 1 2
+= 10 0 0 0
+notes
+= 2 in use, 2 made, 16 slots
+check
+= sound
+drop 2 @AT_CLASS
+= true
+drop 2 @AT_ID
+= true
+note 2 2
+= none
+check
+= sound
+
+# From the sixteenth on equal names are found in another way.
+[attribute.more-than-sixteen]
+element @P
+= 1
+element @Q
+= 2
+name_of 0 :n0
+= +0
+name_of 0 :n1
+= +1
+name_of 0 :n2
+= +2
+name_of 0 :n3
+= +3
+name_of 0 :n4
+= +4
+name_of 0 :n5
+= +5
+name_of 0 :n6
+= +6
+name_of 0 :n7
+= +7
+name_of 0 :n8
+= +8
+name_of 0 :n9
+= +9
+name_of 0 :n10
+= +10
+name_of 0 :n11
+= +11
+name_of 0 :n12
+= +12
+name_of 0 :n13
+= +13
+name_of 0 :n14
+= +14
+name_of 0 :n15
+= +15
+name_of 0 :n16
+= +16
+name_of 0 :n17
+= +17
+name_of 0 :n18
+= +18
+name_of 0 :n19
+= +19
+add 1 +0 :v
+= true
+add 1 +1 :v
+= true
+add 1 +2 :v
+= true
+add 1 +3 :v
+= true
+add 1 +4 :v
+= true
+add 1 +5 :v
+= true
+add 1 +6 :v
+= true
+add 1 +7 :v
+= true
+add 1 +8 :v
+= true
+add 1 +9 :v
+= true
+add 1 +10 :v
+= true
+add 1 +11 :v
+= true
+add 1 +12 :v
+= true
+add 1 +13 :v
+= true
+add 1 +14 :v
+= true
+add 1 +15 :v
+= true
+add 1 +16 :v
+= true
+add 1 +17 :v
+= true
+add 1 +0 :w
+= false
+add 1 +17 :w
+= false
+add 2 +3 :v
+= true
+add 1 +18 :v
+= true
+add 1 +18 :w
+= false
+drop 1 +5
+= true
+add 1 +5 :w
+= true
+add 1 +5 :v
+= false
+add 1 +17 :w
+= false
+set 1 +3 :w
+set 1 +19 :w
+builder
+add 1 +7 :w
+= false
+add 1 +19 :v
+= false
+attributes 1
+= +0=0 +1=0 +2=0 +3=1 +4=0 +6=0 +7=0 +8=0 +9=0 +10=0 +11=0 +12=0 +13=0 +14=0 +15=0 +16=0 +17=0 +18=0 +5=1 +19=1
+attributes 2
+= +3=0
+check
+= sound
+
+[attribute.value-of]
+element @P
+= 1
+each
+value_of :x
+= 0
+=   1 sound
+value_of :
+= 1
+=   1 sound
+value_of :x
+= 0
+=   1 sound
+add 1 @AT_CLASS :x
+= true
+=   2 sound
+attributes 1
+= @AT_CLASS=0
+# Nobody uses this one, and a new builder finds it all the same.
+value_of :unused
+= 2
+=   2 sound
+builder
+value_of :unused
+= 2
+=   2 sound
+value_of :x
+= 0
+=   2 sound
+value_of :new
+= 3
+=   2 sound
+
+[attribute.put]
+element @P
+= 1
+value_of :x
+= 0
+each
+put 1 @AT_CLASS 0
+= true
+=   2 sound
+attributes 1
+= @AT_CLASS=0
+dump 1
+= | <p>
+= |   class="x"
+= (20 bytes)
+
+[attribute.put-has-name]
+element @P
+= 1
+add 1 @AT_CLASS :x
+= true
+value_of :y
+= 1
+put 1 @AT_CLASS 1
+= false
+attributes 1
+= @AT_CLASS=0
+
+# In the order of 16-bit units U+1D538 comes before U+FF21; in that of its bytes it does not.
+[attribute.dump]
+element @P
+= 1
+name_of 0 :Ａ
+= +0
+name_of 0 :𝔸
+= +1
+add 1 +0 :1
+= true
+add 1 @XML_LANG :2
+= true
+add 1 @XLINK_HREF :3
+= true
+add 1 +1 :4
+= true
+add 1 @AT_HREF :"<&
+= true
+add 1 @XMLNS_XLINK :6
+= true
+add 1 @AT_CLASS :
+= true
+append 0 1
+text :t
+= 2
+append 1 2
+dump 0
+= | <p>
+= |   class=""
+= |   href=""<&"
+= |   xlink href="3"
+= |   xml lang="2"
+= |   xmlns xlink="6"
+= |   𝔸="4"
+= |   Ａ="1"
+= |   "t"
+= (123 bytes)
