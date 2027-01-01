@@ -97,6 +97,8 @@ pub struct Doc {
     pub(pkg) attributes: List[Attribute],
     pub(pkg) values: List[Value],
     names: List[Name],
+    // For how many values there was room from the beginning, by the guess.
+    guessed: int,
     // How often an attribute was dropped: a builder sees by it that what it knows of an element may be wrong.
     dropped: int,
     // What was asked for and not done, and the tree that finds it.
@@ -128,6 +130,7 @@ pub fn doc(guess: names.Guess) -> Doc {
         attributes: List[Attribute](),
         values: List[Value](),
         names: List[Name](),
+        guessed: guess.values,
         dropped: 0,
         lacks: List[names.Lack](),
         lack_finds: Forks { list: List[Fork](), free: 0 },
