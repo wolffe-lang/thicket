@@ -15,7 +15,7 @@ nothing. With --only-types every program goes through the compiler without being
 
 With --links a bar is held: a walk over a whole document follows at most three links for each node. `place.number` is spoiled in the same way, so that each
 link that is read is a call, and the walk of bench/narrow/tour reads nothing else of the document. The same is counted with a `following` that asks for the
-first child twice, which must be over the bar in every build and form."""
+first child twice, which must be seen: so `number` has an `assert` in both forms there, or the optimizer makes one call of the two. It must be over the bar in every build and form."""
 import argparse
 import json
 import random
@@ -51,7 +51,7 @@ def spoil(path, whole):
     """Makes `number` a function that the optimizer never takes into its caller: where a place is an `int` already the attribute is not enough."""
     text = path.read_text()
     found = re.search(r"pub fn number\(p: Place\) -> int \{ (.*) \}\n", text)
-    body = "assert(p as int != 999_999_937)\n    p as int" if whole else found[1]
+    body = f"assert({found[1]} != 999_999_937)\n    {found[1]}" if whole else found[1]
     path.write_text(text.replace(found[0], f"#[consttime(public(p))]\npub fn number(p: Place) -> int {{\n    {body}\n}}\n"))
 
 
@@ -73,12 +73,12 @@ def alone(text):
     return text
 
 
-def program(k, planted, both=True, twice=False):
+def program(k, planted, both=True, apart=False, twice=False):
     work = WORK / f"{k}{'-planted' if planted else ''}{'-twice' if twice else ''}"
     tree = forms.stage(work)
     if planted:
         for form, whole in (("narrow", False), ("wide", True)):
-            spoil(tree / form / "place/place.lu", whole)
+            spoil(tree / form / "place/place.lu", whole or apart)
             if twice:
                 ask_twice(tree / form / "doc/tree.lu")
     text = (ROOT / "bench/calls/main.lu").read_text()
@@ -132,7 +132,7 @@ def links():
     """Counts the links of a walk, as they are and with the fault; how many counts are not as they must be."""
     bad = 0
     for twice in (False, True):
-        home = program(0, True, True, twice)
+        home = program(0, True, True, True, twice)
         for how in ((), ("--one-unit",)):
             got = run(forms.WOLF, "build", "--error-limit=0", "--release", *how, "main.lu", "-o", "main.bin", cwd=home)
             if got.returncode != 0:
