@@ -12,7 +12,7 @@ Each row is a program and what it must say. Rows of a doubled module run once fo
 with the forms that tools/make-wide makes, all with the same answers. A row that tests/skips.txt names is not run on lupin, and a line says so. `region.peak`
 is the release build's alone: fifty documents, one after the other, may hold no more at once than PEAK_BAR documents' memory, in each of five runs, by what
 Linux on x86-64 says; elsewhere that is recorded, and there too until the bar has been seen to catch its planted fault. `region.reserve` records, on Linux alone, what the runtime keeps of a document for the next one. The rows of tests/rows are scripts of calls that
-tests/chain runs; `random.chains` is made by tools/model.py, which answers it too, and `name.fixed-all` asks for every name of the fixed list. The row
+tests/chain runs; `random.chains` is made by tools/model.py, which answers it too, `name.fixed-all` asks for every name of the fixed list, and `name.of-the-rules` for those in tests/rules.txt. The row
 `region.two-widths` is a tool of its own, tools/check-widths.
 """
 import argparse
@@ -216,10 +216,23 @@ def say(name, engine, wrong, bad):
     bad += [name] if wrong else []
 
 
+def of_the_rules(tree, names):
+    """Asks for every name in tests/rules.txt by its constant. One that has none is asked for by a call that there is not."""
+    calls, want = [], []
+    spaces = {"-": "HTML", "SVG_": "SVG", "MATH_": "MATHML", "AT_": "NONE"}
+    for before, *listed in (x.split() for x in (tree / "tests/rules.txt").read_text().split("\n") if x and x[0] != "#"):
+        for x in listed:
+            constant = before.replace("-", "") + x.upper().replace("-", "_")
+            calls.append(f"name_text {names.by_constant[constant]}" if constant in names.by_constant else f"the list has no {constant}")
+            want.append(f'{model.NUMBERS.index(spaces[before])} "{x}"')
+    return calls, want
+
+
 def chained(tree, form, engine, only, bad):
     """Every row that is a script, in one form and on one engine; how many ran."""
     names, rows = scripts.written(tree)
     rows["name.fixed-all"] = ([f"name_text {n}" for n in range(len(names))],) * 2
+    rows["name.of-the-rules"] = of_the_rules(tree, names)
     many = 20000 if engine == "release" else 2000 if engine == "native" else 60
     mixed = [x for c in model.chains("thicket", many, names) for x in c]
     rows["random.chains"] = (mixed, mixed)

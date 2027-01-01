@@ -7,6 +7,8 @@ import re
 
 DOCUMENT, ELEMENT, TEXT, COMMENT, DOCTYPE, INSTRUCTION, FRAGMENT = range(7)
 TEXT_ROOM, ATTRIBUTE_ROOM, CONTENT, IDENTIFIERS, TARGET = range(1, 6)
+# The namespaces in the order of their numbers, and what the dump writes before a name.
+NUMBERS = ("NONE", "HTML", "SVG", "MATHML", "XLINK", "XML", "XMLNS")
 SPACES = {"NONE": "", "HTML": "", "SVG": "svg ", "MATHML": "math "}
 
 
@@ -336,7 +338,7 @@ def asked(d, call, v, names):
         y = getattr(x, call[:-3])
         yield "absent" if y is None else f'"{y.decode()}"'
     elif call == "name_text":
-        yield f'{("NONE", "HTML", "SVG", "MATHML", "XLINK", "XML", "XMLNS").index(names.space[v[0]])} "{names.text[v[0]]}"'
+        yield f'{NUMBERS.index(names.space[v[0]])} "{names.text[v[0]]}"'
     elif call == "order":
         yield d.order(v[0], v[1] if len(v) > 1 else -1)
     elif call == "dump":
