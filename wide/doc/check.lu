@@ -1,0 +1,109 @@
+//! What holds in every document that is sound.
+
+use thicket.wide.place
+
+/// The numbers of the rules that are broken, from the lowest: none in a sound document.
+///
+///     1  the links agree in both directions, the last child has none after it, and the first one's `prev` is the last
+///     2  each node stands in one place; a template and its content name each other
+///     3  a text lies inside of the document's text, and begins and ends between characters
+///     6  a node says that it has notes just if it has some, and each note is found
+pub fn check(d: Doc) -> List[int] {
+    var links = true
+    var reached = true
+    var texts = true
+    var notes = notes_hold(d)
+    var times = List[int]()
+    for n in 0..d.up.len { (mut times).push(if n == 0 || is_loose(d, n) then 1 else 0) }
+    for n in 0..d.up.len {
+        if !children_hold(d, n, mut times) { links = false }
+        if !content_holds(d, n) { reached = false }
+        if !text_holds(d, n) { texts = false }
+        if (d.bits[n] as int & HAS_NOTE != 0) != (slot_with(d, n) >= 0) { notes = false }
+    }
+    for t in times {
+        if t != 1 { reached = false }
+    }
+    var out = List[int]()
+    if !links { (mut out).push(1) }
+    if !reached { (mut out).push(2) }
+    if !texts { (mut out).push(3) }
+    if !notes { (mut out).push(6) }
+    out
+}
+
+/// Whether the links of a node and of its children agree; counts how often each child is reached.
+fn children_hold(d: Doc, n: int, mut times: List[int]) -> bool {
+    let head = first(d, n)
+    if is_loose(d, n) && (up(d, n) != 0 || next(d, n) != 0 || place.number(d.prev[n]) != 0) then return false
+    if head == 0 then return true
+    if !holds(d, n) then return false
+    var good = true
+    var before = 0
+    var x = head
+    while x != 0 {
+        // Reached a second time: the links run in a circle, or into the children of another node.
+        if !is_node(d, x) || times[x] > 1 {
+            return false
+        }
+        times[x] += 1
+        if up(d, x) != n || is_loose(d, x) || before != 0 && place.number(d.prev[x]) != before {
+            good = false
+        }
+        before = x
+        x = next(d, x)
+    }
+    good && place.number(d.prev[head]) == before
+}
+
+fn content_holds(d: Doc, n: int) -> bool {
+    let f = content(d, n)
+    let h = host(d, n)
+    (f == 0 || is_node(d, f) && host(d, f) == n) && (h == 0 || is_node(d, h) && content(d, h) == n)
+}
+
+/// Whether a place in the text is its end or the beginning of a character.
+fn is_between(d: Doc, at: int) -> bool {
+    at == d.text.len || at >= 0 && at < d.text.len && d.text[at] as int & 192 != 128
+}
+
+fn text_holds(d: Doc, n: int) -> bool {
+    if has_text(d, n) then return is_between(d, text_from(d, n)) && is_between(d, text_to(d, n))
+    if kind(d, n) != DOCTYPE then return true
+    let p = public_id(d, n)
+    let s = system_id(d, n)
+    (p.from < 0 || is_between(d, p.from) && is_between(d, p.to)) &&
+        (s.from < 0 || is_between(d, s.from) && is_between(d, s.to))
+}
+
+/// Whether the slots lead to all notes in use, each once, and all counts are right.
+fn notes_hold(d: Doc) -> bool {
+    var used = 0
+    for note in d.notes {
+        if place.number(note.what) != 0 { used += 1 }
+    }
+    var full = 0
+    var deleted = 0
+    var found = 0
+    for at in 0..d.note_at.len {
+        if place.number(d.note_at[at]) == place.IMPOSSIBLE {
+            deleted += 1
+            continue
+        }
+        var i = place.number(d.note_at[at]) - 1
+        if i < 0 then continue
+        full += 1
+        let n = place.number(d.notes[i].node)
+        if slot_with(d, n) != at then return false
+        while i >= 0 {
+            if place.number(d.notes[i].node) != n || place.number(d.notes[i].what) == 0 || found == used then return false
+            found += 1
+            i = place.number(d.notes[i].next) - 1
+        }
+    }
+    found == used &&
+        used == d.noted &&
+        full == d.full &&
+        deleted == d.deleted &&
+        2 * (full + deleted) <= d.note_at.len
+}
