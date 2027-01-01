@@ -1,0 +1,40 @@
+//! What both forms of a document share: plain structs of numbers, which cross from one side to the other.
+
+/// A run of bytes: of the fixed list of names if `fixed`, and of a document's text if not.
+pub struct Span {
+    pub fixed: bool,
+    pub from: int,
+    pub to: int,
+}
+
+/// What one pass over a source counted, from which the size of its document is guessed: `<` before a letter, every other `<`, the bytes
+/// inside of start tags, the bytes outside of all tags, and `=` inside of start tags.
+pub struct Counts {
+    pub letters: int,
+    pub others: int,
+    pub inside: int,
+    pub outside: int,
+    pub equals: int,
+}
+
+/// How much room a document's tables get at the beginning. It is neither a promise nor a limit.
+pub struct Guess {
+    pub nodes: int,
+    pub attributes: int,
+    pub values: int,
+    pub bytes: int,
+}
+
+/// A node that somebody keeps, with the age that its number had then.
+pub struct Held {
+    pub node: int,
+    pub age: int,
+}
+
+/// Something that a document asked for and thicket does not do: what, under which name, how often, and the first node that did.
+pub struct Lack {
+    pub what: int,
+    pub name: int,
+    pub count: int,
+    pub node: int,
+}
