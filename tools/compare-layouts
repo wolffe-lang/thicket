@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Compare two layouts of a document's nodes: six lists, one for each fact (`columns`), and one list of records of six places (`records`).
+
+    python3 -I tools/compare-layouts [--nodes N] [--times ROUNDS] [--json FILE]
+
+Both are in bench/narrow, and both run the same work, in the narrow and in the wide form, on a document of a million nodes: building it, a walk over it in
+document order, and for each node the search for an ancestor of a given name, as a selector's. On Linux, where valgrind is, it says the instructions, and
+the reads and writes that a modelled cache of the first level and of the last did not have; on macOS the instructions. With --times it also says the
+processor's time, the middle one of so many rounds: only a quiet machine answers that.
+
+The programs are built as one unit each, so that no call is left standing only because of how the compiler split the program.
+
+The rule was set before anything was measured: the layout that is faster at the ancestors wins, if its walk is at most a tenth slower.
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import forms  # noqa: E402
+import steps  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+WORK = ROOT / ".work" / "layouts"
+LAYOUTS, WIDTHS, WORKS = ("columns", "records"), ("narrow", "wide"), ("build", "walk", "below")
+# Run by a small process of its own, which says the processor's time of the program alone.
+WATCH = """import os, subprocess, sys
+p = subprocess.Popen(sys.argv[1:], stdout=subprocess.DEVNULL)
+_, status, used = os.wait4(p.pid, 0)
+print(used.ru_utime + used.ru_stime)
+sys.exit(os.waitstatus_to_exitcode(status) & 255)"""
+
+
+def modelled(home, args):
+    """Instructions, and misses of the first and the last level for data, of a whole program under valgrind's cachegrind."""
+    out = home / "cache.out"
+    got = subprocess.run(["valgrind", "--tool=cachegrind", "--cache-sim=yes", f"--cachegrind-out-file={out}", home / "main.bin", *args],
+                         capture_output=True, text=True)
+    text = out.read_text() if got.returncode == 0 else ""
+    names, sums = re.search(r"(?m)^events: (.*)$", text), re.search(r"(?m)^summary: (.*)$", text)
+    if not names or not sums:
+        raise SystemExit(f"FAIL cachegrind says nothing: {got.stderr[-400:]}")
+    by = dict(zip(names[1].split(), map(int, sums[1].split())))
+    return {"instructions": by["Ir"], "first": by["D1mr"] + by["D1mw"], "last": by["DLmr"] + by["DLmw"]}
+
+
+def timed(home, args):
+    got = subprocess.run([sys.executable, "-I", "-c", WATCH, home / "main.bin", *args], capture_output=True, text=True, check=True)
+    return float(got.stdout)
+
+
+def difference(measure, what, nodes, turns):
+    """What the work alone takes: the whole program less one that builds next to nothing, or several turns less one."""
+    if what == "build":
+        return measure(["narrow", what, str(nodes), "0"]), measure(["narrow", what, "3", "0"]), 1
+    return measure(["narrow", what, str(nodes), str(turns + 1)]), measure(["narrow", what, str(nodes), "1"]), turns
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--nodes", type=int, default=1000000)
+    p.add_argument("--times", type=int, default=0)
+    p.add_argument("--json", type=Path)
+    a = p.parse_args()
+    if sys.platform != "darwin" and not shutil.which("valgrind"):
+        raise SystemExit("FAIL there is no valgrind to count with")
+    forms.stage(WORK)
+    text, homes, found = (ROOT / "bench/alone/main.lu").read_text(), {}, {}
+    print(f"processors {os.cpu_count()}, load {os.getloadavg()[0]:.1f}, {a.nodes} nodes")
+    for layout in LAYOUTS:
+        for width in WIDTHS:
+            home = homes[layout, width] = forms.program(WORK, f"{layout}-{width}", text.replace("use thicket.narrow.columns as", f"use thicket.{width}.{layout} as"))
+            got = subprocess.run([forms.WOLF, "build", "--release", "--one-unit", "--deny-warnings", "--error-limit=0", "main.lu", "-o", "main.bin"], cwd=home, capture_output=True, text=True)
+            if got.returncode != 0:
+                raise SystemExit(f"FAIL {layout} {width} does not build: {got.stdout + got.stderr}")
+    for (layout, width), home in homes.items():
+        for what in WORKS:
+            if sys.platform == "darwin":
+                def measure(args):
+                    return {"instructions": steps.retired([home / "main.bin", *args], home)}
+            else:
+                def measure(args):
+                    return modelled(home, args)
+            more, less, turns = difference(measure, what, a.nodes, 2)
+            found[f"{layout} {width} {what}"] = {k: (more[k] - less[k]) / turns / a.nodes for k in more}
+    for _ in range(a.times):
+        for (layout, width), home in homes.items():
+            for what in WORKS:
+                more, less, turns = difference(lambda args: timed(home, args), what, a.nodes, 20)
+                found[f"{layout} {width} {what}"].setdefault("rounds", []).append((more - less) / turns / a.nodes * 1e9)
+    for x in found.values():
+        if "rounds" in x:
+            x["nanoseconds"] = statistics.median(x["rounds"])
+    for name, x in found.items():
+        print(f"{name:22}" + "  ".join(f"{k} {v:.4f}" for k, v in x.items() if k != "rounds"))
+    for kind in found["columns narrow walk"]:
+        if kind == "rounds":
+            continue
+        for width in WIDTHS:
+            below, walk = ({x: found[f"{x} {width} {what}"][kind] for x in LAYOUTS} for what in ("below", "walk"))
+            fast = min(LAYOUTS, key=below.get)
+            slow = next(x for x in LAYOUTS if x != fast)
+            ratio = walk[fast] / walk[slow] if walk[slow] else 1.0
+            print(f"RULE {width} by {kind}: {fast} is ahead at the ancestors, {below[fast]:.4f} to {below[slow]:.4f}, and its walk takes {ratio:.3f} times the other's: "
+                  + (f"{fast} wins" if ratio <= 1.1 else f"{slow} stays"))
+    if a.json:
+        a.json.write_text(json.dumps(found, indent=1) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
