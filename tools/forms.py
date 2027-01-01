@@ -83,15 +83,15 @@ class NothingHashes(Exception):
 
 def counted(m):
     """The call that a comment on a step becomes."""
-    call = {None: 'eprint_raw("x")', " again": 'eprint_raw("g")', " moved": 'eprint_raw("m")'}[m[2]]
+    call = {None: 'eprint_raw("x")', " grows": 'eprint_raw("(")', " grown": 'eprint_raw(")")', " moved": 'eprint_raw("m")'}[m[2]]
     return f"{m[1]}if {m[3]} {{ {call} }}" if m[3] else m[1] + call
 
 
 def stage(work, tree=ROOT, small=True, control=False, looks=False, steps=False, flat=False):
     """Fills work/thicket, which a program in work/NAME/ names by a link beside it. As `control` it has a second copy of the ordinary
     form in the place of the wide one. With `looks` the calls that trust their caller look all the same.
-    With `steps` every comment `// step` writes a character to the error stream: `x`, or `g` for `// step again`, which is work that growing tables do once more, or
-    `m` for `// step moved`, a record that moves with its run; behind any of them may stand `if` and a condition. With `flat` every hash of bytes is 0."""
+    With `steps` every comment `// step` writes a character to the error stream: `x`, or a bracket for `// step grows` and for `// step grown`, between which a
+    table that got larger takes its keys in once more, or `m` for `// step moved`, a record that moves with its run; behind any of them may stand `if` and a condition. With `flat` every hash of bytes is 0."""
     home = work / ("source" if control else "thicket")
     shutil.rmtree(work, ignore_errors=True)
     home.mkdir(parents=True)
@@ -109,7 +109,7 @@ def stage(work, tree=ROOT, small=True, control=False, looks=False, steps=False, 
         file.write_text(text.replace(off, "const LOOKS: bool = true\n"))
     if steps:
         for file in [*(home / "narrow/doc").glob("*.lu"), *(home / "names").glob("*.lu")]:
-            file.write_text(re.sub(r"(?m)^( *)// step( again| moved)?(?: if (.*))?$", counted, file.read_text()))
+            file.write_text(re.sub(r"(?m)^( *)// step( grows| grown| moved)?(?: if (.*))?$", counted, file.read_text()))
     if flat:
         file = home / "names/names.lu"
         text, n = re.subn(r"(pub\(pkg\) fn hash\([^)]*\) -> int \{)\n", r"\1\n    if to >= from then return 0\n", file.read_text())

@@ -103,23 +103,9 @@ def large(what, n, other):
         # The even places went behind the last, from the first on, and the odd ones before the first.
         kids = [i + 1 for i in range(n) if i % 2][::-1] + [i + 1 for i in range(0, n, 2)]
         return f"{marked([0, *kids])} {marked(kids[::-1])} sound\n0 1 0 sound\n"
-    slots = 16
-    while 2 * (n if what == "many" else other) > slots:
-        slots *= 2
     if what == "come":
-        # Dropped slots fill the half as well, and the notes are then put in again: with a quarter of them or more live there must be twice as many.
-        slots *= 2 if 4 * other >= slots else 1
-        return f"{n - other} gone, {other} in use, {other} notes, {slots} slots, sound\n"
-    # How far all are behind their slots does not depend on the order in which they came.
-    full, steps = [False] * slots, 0
-    for e in range(1, n + 1):
-        at = (e * 11400714819323198485 & (1 << 64) - 1) * slots >> 64
-        while full[at]:
-            at, steps = (at + 1) % slots, steps + 1
-        full[at] = True
-    if steps > n:
-        raise SystemExit("FAIL the searches for notes take more than two steps each")
-    return f"0 wrong, {n} notes, {slots} slots, {steps} steps, sound\n"
+        return f"{n - other} gone, {other} in use, {other} notes, {other - 1} entries, sound\n"
+    return f"0 wrong, {n} notes, {n - 1} entries, sound\n"
 
 
 def build(engine, home, strict=True):
@@ -207,12 +193,15 @@ def reserve(home):
 
 
 # How many steps a call may take, by the letter that stands behind them: a key that is a number found (f), or made or taken out (n); a lack found (l) or made
-# (k); so with bytes, by their count (F, M); an attribute put (a) or not, since the element has one of that name (s), after a look at the first sixteen.
-STEPS = {"f": 70, "n": 140, "l": 140, "k": 280, "a": 16 + 70 + 140, "s": 16 + 70}
+# (k); so with bytes, by their count (F, M); an attribute put (a) or not, since the element has one of that name (s), after a look at the first
+# sixteen and then for the element.
+STEPS = {"f": 70, "n": 140, "l": 140, "k": 280, "a": 16 + 70 + 140, "s": 16 + 70 + 70, "t": 16 + 70 + 2 * 140}
 FLOODS = {"flood.notes": (False, ["notes", 1000000, 100000], "enough nodes, 0 wrong, sound"), "flood.one-slot.values": (True, ["values", 100000], "0 wrong, sound"),
           "flood.one-slot.names": (True, ["names", 100000], "0 wrong, sound"), "flood.prefixes": (False, ["prefixes", 2000], "0 wrong, sound"),
           "flood.one-slot.prefixes": (True, ["prefixes", 2000], "0 wrong, sound"), "flood.attributes.one": (False, ["given", 100000], "0 wrong, sound"),
-          "flood.attributes.turns": (False, ["turns", 50000], "0 wrong, sound"), "flood.lacks": (False, ["lacks", 100000], "100000 lacked, sound")}
+          "flood.attributes.turns": (False, ["turns", 50000], "0 wrong, sound"), "flood.two-builders": (False, ["two", 50000], "0 wrong, sound"), "flood.missing": (True, ["missing", 6000], "0 wrong, sound"),
+          "flood.missing-backward": (True, ["backward", 6000], "0 wrong, sound"), "flood.growth": (True, ["growth", 8192, 250000], "0 wrong, sound"),
+          "flood.lacks": (False, ["lacks", 100000], "100000 lacked, sound")}
 
 
 def allowed(what):
@@ -224,21 +213,27 @@ def allowed(what):
 def flooded(home, engine, args, want):
     """The most of its bound that a call took, and what is wrong. A call over its bound fails the row; it goes on for a while then, to say how bad it gets."""
     p = subprocess.Popen([home / f"{engine}.bin", *map(str, args)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    worst, calls, steps, again, moved, bounds, rest, first, after = (0.0, ""), 0, 0, 0, 0, 0, b"", "", 0
+    worst, calls, steps, again, moved, bounds, rest, first, after, keys = (0.0, ""), 0, 0, 0, 0, 0, b"", "", 0, 0
     while part := p.stderr.read(1 << 20):
         lines = (rest + part).split(b"\n")
         rest = lines.pop()
         for line in lines:
-            m = re.fullmatch(rb"([xgm]*)([a-zA-Z]\d*)", line)
+            m = re.fullmatch(rb"([x()m]*)([a-zA-Z]\d*)", line)
             if not m:
                 p.kill()
                 p.wait()
                 return "", f"the program said {line[-200:]!r}"
-            what, used = m[2].decode(), m[1].count(b"x")
+            # What stands in brackets is done because a table grew.
+            grown = sum(x.count(b"x") for x in re.findall(rb"\(([^)]*)\)", m[1]))
+            what, used = m[2].decode(), m[1].count(b"x") - grown
             bound = allowed(what)
-            calls, steps, again, moved, bounds = calls + 1, steps + used, again + m[1].count(b"g"), moved + m[1].count(b"m"), bounds + bound
+            calls, steps, again, moved, bounds = calls + 1, steps + used, again + grown, moved + m[1].count(b"m"), bounds + bound
             worst = max(worst, (used / bound, f"call {calls}, {what}, took {used} steps and may take {bound}"))
             first = first or (worst[1] if used > bound else "")
+            # Each doubling may take twice what it takes to find each key that is there.
+            keys += bound // 2 if what[0] == "M" else 0
+            if grown > 2 * keys:
+                first = first or f"call {calls}, {what}, took {grown} steps to grow and may take {2 * keys}"
         after += len(part) if first or len(rest) > 1 << 20 else 0
         if after > 200 << 20:
             p.kill()
@@ -251,8 +246,8 @@ def flooded(home, engine, args, want):
         return "", f"{first}; the worst of {calls}: {worst[1]}"
     if steps < calls:
         return "", f"{steps} steps are counted in {calls} calls, so this counts nothing"
-    if again > 3 * bounds or moved > 3 * calls:
-        return "", f"growing took {again} steps and may take {3 * bounds}; {moved} attributes moved for {calls} calls"
+    if moved > 3 * calls:
+        return "", f"{moved} attributes moved for {calls} calls"
     return f"{steps / calls:.1f} steps a call, at most {worst[0]:.2f} of the bound; growing {again / bounds:.2f} of all bounds", ""
 
 

@@ -6,6 +6,9 @@
 //!     main prefixes N    N values, each the one before with a letter more
 //!     main given N       N attributes on one element
 //!     main turns N       N attributes on each of two elements, by turns
+//!     main two N         N attributes on one element by each of two builders, by turns
+//!     main missing N     N keys of which each has a bit in another place, and then 300 short ones, asked for and made; `backward` takes the N from the last on
+//!     main growth N M    the same N keys, and then M short ones
 //!     main lacks N       N pairs of what and name
 //!
 //! It is built from a copy in which each step writes a character to the error stream. After every call this program writes what the call was and ends the
@@ -126,6 +129,97 @@ fn given(n: int, elements: int) {
     print("{wrong} wrong, {sound(d)}")
 }
 
+/// Key j of those that differ one bit after the other: so many times `@`, and a letter with one lower bit set.
+fn comb(j: int) -> List[byte] {
+    var out = List[byte]()
+    for _ in 0..j / 6 { (mut out).push(64 as byte) }
+    (mut out).push((64 | 1 << 5 - j % 6) as byte)
+    out
+}
+
+/// Makes a name, or only looks for it, and says whether its number is the one that is expected.
+fn is_named(
+    mut d: document.Doc,
+    mut b: document.Builder,
+    src: List[byte],
+    want: int,
+    made: bool,
+) -> bool {
+    let name = if made {
+        document.name_of(mut d, mut b, names.IN_HTML, src, 0, src.len)
+    } else {
+        document.find_name_with(d, mut b, names.IN_HTML, src, 0, src.len)
+    }
+    let what = if made then "M" else "F"
+    eprint_raw("{what}{src.len}\n")
+    name == want
+}
+
+fn missing(n: int, backward: bool) {
+    var d = document.doc(names.no_guess())
+    var b = document.builder(d)
+    var wrong: int = 0
+    for i in 0..n {
+        region making {
+            let src = comb(if backward then n - 1 - i else i)
+            if !is_named(mut d, mut b, src, names.COUNT + i, true) { wrong += 1 }
+        }
+    }
+    for made in [false, true] {
+        for i in 0..300 {
+            region making {
+                var src = List[byte]()
+                for _ in 0..i { (mut src).push(64 as byte) }
+                if !is_named(mut d, mut b, src, if made then names.COUNT + n + i else -1, made) {
+                    wrong += 1
+                }
+            }
+        }
+    }
+    print("{wrong} wrong, {sound(d)}")
+}
+
+fn growth(n: int, m: int) {
+    var d = document.doc(names.no_guess())
+    var b = document.builder(d)
+    var wrong: int = 0
+    for i in 0..n {
+        region making { if !is_named(mut d, mut b, comb(i), names.COUNT + i, true) { wrong += 1 } }
+    }
+    for i in 0..m {
+        region making {
+            if !is_named(mut d, mut b, key(i, false), names.COUNT + n + i, true) { wrong += 1 }
+        }
+    }
+    print("{wrong} wrong, {sound(d)}")
+}
+
+fn two(n: int) {
+    var d = document.doc(names.no_guess())
+    var b = document.builder(d)
+    var c = document.builder(d)
+    let e = document.element(mut d, names.P)
+    let src = copy "v".bytes()
+    let v = document.value_of(mut d, mut b, src, 0, 1)
+    eprint_raw("M1\n")
+    for i in 0..2 * n {
+        region making { let _ = is_named(mut d, mut b, key(i, false), names.COUNT + i, true) }
+    }
+    var wrong: int = 0
+    for i in 0..n {
+        if !document.attribute_put(mut d, mut b, e, names.COUNT + 2 * i, v) { wrong += 1 }
+        // What the other one added is taken in here, which is as much as to make it.
+        eprint_raw("t\n")
+        if !document.attribute_put(mut d, mut c, e, names.COUNT + 2 * i + 1, v) { wrong += 1 }
+        eprint_raw("t\n")
+    }
+    for i in 0..2 * n {
+        if document.attribute_put(mut d, mut b, e, names.COUNT + i, v) { wrong += 1 }
+        eprint_raw("t\n")
+    }
+    print("{wrong} wrong, {sound(d)}")
+}
+
 fn lacked(n: int) {
     var d = document.doc(names.no_guess())
     for turn in 0..2 {
@@ -148,6 +242,10 @@ fn main() -> int {
             "prefixes" => values(n, true),
             "given" => given(n, 1),
             "turns" => given(n, 2),
+            "two" => two(n),
+            "missing" => missing(n, false),
+            "backward" => missing(n, true),
+            "growth" => growth(n, args[2].to_int() else 0),
             _ => lacked(n),
         }
     }
