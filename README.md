@@ -3,8 +3,8 @@
 A reading engine, written in [wolf](https://github.com/wolffe-lang/wolf-lang): it is to turn HTML, XHTML, EPUB books, Markdown and plain
 text into laid-out pages and to draw them, for [birch](https://github.com/wolffe-lang/birch), a reader.
 
-**Status: just begun.** So far there is the document: nodes, names, attributes and their values can be made, moved, taken out, walked and written
-down, in both widths. Text that grows, and everything that fills a document from a file, are still to come. Nothing can be read with it yet.
+**Status: just begun.** So far there is the document: nodes, names, attributes and texts can be made, moved, taken out, let grow, walked and written
+down, in both widths. Everything that fills a document from a file is still to come. Nothing can be read with it yet.
 
 ## How a document is stored
 
