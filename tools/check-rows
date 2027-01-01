@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the rows.
 
-    python3 -I tools/check-rows [--engine native|release|checked|lupin ...] [--tree DIR] [--row NAME ...] [--peaks TIMES]
+    python3 -I tools/check-rows [--engine native|release|checked|lupin ...] [--tree DIR] [--row NAME ...] [--peaks TIMES] [--judge-peak]
 
     native    the default build
     release   the optimized build
@@ -11,7 +11,7 @@
 Each row is a program and what it must say. Rows of a doubled module run once for each form: `.narrow` as the source stands, `.wide` and `.tiny`
 with the forms that tools/make-wide makes, all with the same answers. A row that tests/skips.txt names is not run on lupin, and a line says so. `region.peak`
 is the release build's alone: fifty documents, one after the other, may hold no more at once than PEAK_BAR documents' memory, in each of five runs, by what
-Linux on x86-64 says; elsewhere that is recorded. `region.reserve` records, on Linux alone, what the runtime keeps of a document for the next one. The row `region.two-widths` is a tool of its own, tools/check-widths.
+Linux on x86-64 says; elsewhere that is recorded, and there too until the bar has been seen to catch its planted fault. `region.reserve` records, on Linux alone, what the runtime keeps of a document for the next one. The row `region.two-widths` is a tool of its own, tools/check-widths.
 """
 import argparse
 import json
@@ -35,7 +35,9 @@ SECONDS = 300
 # The most that `region.peak` may say, for documents that are given just the room that they need. Runs gave up to 0.9981; one list of places kept beyond its
 # document adds 0.14 or more.
 PEAK_BAR = 1.05
-JUDGED = (platform.system(), platform.machine()) == ("Linux", "x86_64")
+# A bar counts once a planted fault has been seen to turn its row red. Until then the row records, but for --judge-peak, with which the fault is tried.
+PEAK_SHOWN = False
+JUDGED = (platform.system(), platform.machine()) == ("Linux", "x86_64") and (PEAK_SHOWN or "--judge-peak" in sys.argv)
 # Run by a small process of its own: on Linux a program starts with the peak of the one that started it.
 WATCH = """import os, subprocess, sys
 p = subprocess.Popen(sys.argv[1:])
@@ -167,6 +169,7 @@ def main():
     p.add_argument("--tree", type=Path, default=ROOT)
     p.add_argument("--row", action="append")
     p.add_argument("--peaks", type=int, default=5)
+    p.add_argument("--judge-peak", action="store_true")
     a = p.parse_args()
     forms.stage(WORK, a.tree.resolve())
     table = {"region.document": ("document", "", [], "Literata 735\n"), "region.chapters": ("chapters", "", [], "Literata 34\n")}

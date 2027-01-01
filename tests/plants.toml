@@ -132,7 +132,7 @@ edits = [["whole = [\"--release\"], [\"--release\", \"--one-unit\"]", "whole = [
 red = ["(ii) both was built without --one-unit"]
 
 [[plant]]
-name = "the parents of one document are kept to the end"
+name = "the parents of the first document are kept to the end"
 gate = "rows"
 linux = true
 file = "tests/regions/peak/main.lu"
