@@ -5,7 +5,7 @@
 name = "a single module uses a doubled one"
 gate = "source"
 file = "names/names.lu"
-edits = [["/// A run of bytes:", "use thicket.narrow.place\n\n/// A run of bytes:"]]
+edits = [["/// Where the name with a number of the list begins", "use thicket.narrow.place\n\n/// Where the name with a number of the list begins"]]
 red = ["a single module may not use thicket.narrow.place"]
 
 [[plant]]
@@ -322,3 +322,17 @@ gate = "rows"
 file = "narrow/doc/doc.lu"
 edits = [["    (mut d.up).reserve(guess.nodes)\n", "    (mut d.up).reserve(8 * guess.nodes)\n"]]
 caught-by = ["hold.guessed-1000", "hold.guessed-200000"]
+
+[[plant]]
+name = "a call that changes thicket's own document is not tried from inside"
+gate = "source"
+file = "tests/chain/main.lu"
+edits = [["document.take_out(mut d, a)", "document.set_mode(mut d, a)"]]
+red = ["chain does not call take_out"]
+
+[[plant]]
+name = "a name's constant is not the one that was agreed on"
+gate = "source"
+file = "names/list.lu"
+edits = [["pub const AT_FACE: int", "pub const AT_FASE: int"]]
+red = ["names/list.lu lacks NONE face AT_FACE", "names/list.lu has NONE face AT_FASE", "is not listed in tests/public.txt", "is listed and missing in tests/public.txt"]
