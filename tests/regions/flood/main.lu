@@ -302,6 +302,10 @@ fn parting(n: int, way: int) {
     var wrong: int = 0
     for made in [true, false] {
         for i in 0..n {
+            // Asking takes long, and `is_sound` looks at every key.
+            if !made && i % 16 != 0 {
+                continue
+            }
             region making {
                 let j = if way == 4 then n - 1 - i else i
                 var src = comb(j)

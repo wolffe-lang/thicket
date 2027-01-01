@@ -208,6 +208,10 @@ FLOODS = {"flood.notes": ("", ["notes", 1000000, 100000], "enough nodes, 0 wrong
           "flood.lacks": ("", ["lacks", 100000], "100000 lacked, sound")}
 
 
+# These take long, and steps are the same in both builds: the optimized one alone runs them.
+LONG = ("flood.growth", "flood.missing", "flood.densest", "flood.parting", "flood.one-slot.prefixes")
+
+
 def allowed(what, made):
     """How many steps a call may take; `made` is what all that made keys before it might."""
     if what == "u":
@@ -283,6 +287,8 @@ def floods(tree, engines, only, bad):
             for engine in [x for x in engines if x in ("native", "release")]:
                 wrong = lacks or build(engine, home, False)
                 for name, (_, args, want) in chosen.items():
+                    if engine == "native" and name.startswith(LONG):
+                        continue
                     more, failed = ("", wrong) if wrong else flooded(home, engine, args, want, name.startswith("value."))
                     ran += 1
                     bad += [name] if failed else []
