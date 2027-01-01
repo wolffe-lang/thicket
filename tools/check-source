@@ -14,13 +14,14 @@
     - A document's lists are made once, in `doc`, and never replaced, and no function value takes a document.
     - thicket's own modules reach no file, process, clock or network, and contain no `unsafe`, `extern` or `import c`.
     - The modules of the package name each other in full (`use thicket.names`).
-    - tests/regions/changed-from-inside makes every call that changes a document.
+    - tests/regions/changed-from-inside and tests/chain, whose calls all come from inside of a shorter region, make every call that changes a document.
     - The public names are exactly those tests/public.txt lists.
     - No doubled module but `place` finds out which form it is: none has a constant, a field or a parameter that says so, and none sets `IMPOSSIBLE` or `LAST`
       against numbers written out or constants alone. Against a value of the document both are allowed.
     - The row `source.skips`: of the rows that are for lupin, those that skip it are exactly those whose program holds, itself or through what it imports,
       two modules of one last name; each names E0306 and wolf-interp#485. With a lupin that carries the mend there are none. With --log the lines of a run
       are held to the same, in both directions.
+    - names/list.lu has the names and constants of tests/fixed-names.txt, and no others.
     - Every file is formatted as `wolf fmt` would.
 """
 import argparse
@@ -32,6 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import forms  # noqa: E402
+import model  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 SAME = {
@@ -65,11 +67,28 @@ def asks(code):
     """Whether a line of a doubled module finds out which form it is."""
     if re.search(rf"\bconst\s+{WHICH}\b", code, re.I) or re.search(rf"\b(?:is_(?:narrow|wide|tiny)|which_form|form)\s*:", code) or re.search(r"\b(?:narrow|wide|tiny)\s*:\s*bool\b", code):
         return True
-    for piece in re.split(r"&&|\|\||(?<![=!<>])=(?!=)|[(){}\[\],;:]|->|\b(?:if|then|else|return|while|let|var|const|assert)\b", code):
-        if not re.search(r"\b(?:IMPOSSIBLE|LAST)\b", piece) or not re.search(r"[-+*/%&|^<>=]", piece):
-            continue
-        words = re.sub(r"\b(?:\w+\.)?[A-Z][A-Z0-9_]*\b|\b\d[\w]*\b|\bas\s+\w+\b", " ", piece)
-        if not re.search(r"[A-Za-z_]", words):
+    # From the innermost brackets on: what a call or a list answers is a value, unless it was asked with constants alone.
+    code = re.sub(r"[{}]", ";", code)
+    while m := re.search(r"([\w.]*)\s*[(\[]([^()\[\]]*)[)\]]", code):
+        if compared(m[2]):
+            return True
+        kept = m[1] if m[1] in WORDS else ""
+        code = f"{code[:m.start()]}{kept} {'value' if loose(m[2]) else 'IMPOSSIBLE' if re.search('IMPOSSIBLE|LAST', m[2]) else '0'} {code[m.end():]}"
+    return compared(code)
+
+
+WORDS = ("if", "then", "else", "return", "while", "let", "var", "const", "assert")
+
+
+def loose(piece):
+    """Whether there is more in a piece than numbers and constants."""
+    return re.search(r"[A-Za-z_]", re.sub(r"\b(?:\w+\.)?[A-Z][A-Z0-9_]*\b|\b\d[\w]*\b|\bas\s+\w+\b", " ", piece))
+
+
+def compared(code):
+    """Whether the largest place or the bit "last" stands against constants alone, in a line or a part of one."""
+    for piece in re.split(rf"&&|\|\||(?<![=!<>])=(?!=)|[(){{}}\[\],;:]|->|\b(?:{'|'.join(WORDS)})\b", code):
+        if re.search(r"\b(?:IMPOSSIBLE|LAST)\b", piece) and re.search(r"[-+*/%&|^<>=]", piece) and not loose(piece):
             return True
     return False
 
@@ -141,6 +160,9 @@ def faults(where, text):
 def public(where, text):
     """The public names of a module, as tests/public.txt lists them: its place, the kind, the name."""
     module = ".".join(where.parts[:-1])
+    if str(where) == "names/list.lu":
+        # Hundreds of constants that a tool makes: one line stands for them, and changes when they do.
+        return [f"{module} list {hashlib.sha256(text.encode()).hexdigest()}"]
     return [f"{module} {m[1]} {m[2]}" for m in re.finditer(r"(?m)^pub (fn|struct|enum|const|error|type) (\w+)", text)]
 
 
@@ -156,6 +178,21 @@ def skipped(tree, logs):
             bad.append(f"source.skips: {row} " + ("has no line in the log that it skips lupin" if row in must else "says in the log that it skips lupin, and may not"))
         bad += [f"source.skips: the log skips without naming E0306 and wolf-interp#485: {x}" for x in said if "E0306" not in x or "wolf-interp#485" not in x]
     return bad
+
+
+# The list of names that was agreed on before the tool was written, made by another program from the same page: in each line a namespace, a name, its constant.
+FIXED = "3839fc8a8192038355e2c085a104d99c36a6e6ba7294ec4de456fda4e567d521"
+
+
+def fixed(tree):
+    """What names/list.lu and tests/fixed-names.txt do not agree on. Numbers are the tool's own."""
+    data = (tree / "tests/fixed-names.txt").read_bytes()
+    if hashlib.sha256(data).hexdigest() != FIXED:
+        return ["tests/fixed-names.txt is not the list that was agreed on"]
+    names = model.Names((tree / "names/list.lu").read_text())
+    ours = {(names.space[n], names.text[n], constant) for constant, n in names.by_constant.items()}
+    agreed = {tuple(x.split("\t")) for x in data.decode().split("\n") if x}
+    return [f"names/list.lu {'lacks' if x in agreed else 'has'} {' '.join(x)}{'' if x in agreed else ', which was not agreed on'}" for x in sorted(ours ^ agreed)]
 
 
 def main():
@@ -183,12 +220,14 @@ def main():
     promised = [x for x in (tree / "tests/public.txt").read_text().split("\n") if x and x[0] != "#"]
     for x in sorted(set(names) ^ set(promised)):
         bad.append(f"{x} is {'not listed' if x in names else 'listed and missing'} in tests/public.txt")
+    bad += fixed(tree)
     bad += skipped(tree, p.parse_args().log)
-    inside = (tree / "tests/regions/changed-from-inside/main.lu").read_text()
-    for f in [tree / "bench/narrow/columns/tables.lu", *sorted((tree / "narrow/doc").glob("*.lu"))]:
-        for name in re.findall(r"(?m)^pub(?:\(pkg\))? fn (\w+)\(mut d: Doc\b", f.read_text()):
+    # The small document's calls are made from inside by one program, and those of thicket's own document by another.
+    for sources, program in (([tree / "bench/narrow/columns/tables.lu"], "regions/changed-from-inside"), (sorted((tree / "narrow/doc").glob("*.lu")), "chain")):
+        inside = (tree / f"tests/{program}/main.lu").read_text()
+        for name in re.findall(r"(?m)^pub(?:\(pkg\))? fn (\w+)\(\s*mut d: Doc\b", "".join(x.read_text() for x in sources)):
             if not re.search(rf"\bdocument\.{name}\(", inside):
-                bad.append(f"region.changed-from-inside does not call {name}, which changes a document")
+                bad.append(f"{program.replace('regions/', 'region.')} does not call {name}, which changes a document")
     if len(own) < 4:
         bad.append(f"only {len(own)} source files were found")
     got = subprocess.run([forms.WOLF, "fmt", "--check", *files], cwd=tree, capture_output=True, text=True)

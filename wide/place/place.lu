@@ -17,4 +17,7 @@ pub fn of(n: int) -> Place { n as Place }
 
 /// The number of a place.
 pub fn number(p: Place) -> int { p as int }
+
+/// The bytes that so many places take.
+pub fn bytes(count: int) -> int { 8 * count }
 // width ends

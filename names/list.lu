@@ -1,0 +1,1738 @@
+//! The fixed list of names, made by tools/make-names from the HTML standard at commit 09c765153e09. Do not change it by hand.
+
+/// How many names are in the list. Their numbers are those below it.
+pub const COUNT: int = 565
+
+/// Every name of the list, one behind the other.
+pub const LIST: str = "abbracceptaccept-charsetaccesskeyactionalignalinkallowallowfullscreenallowtransparencyalphaaltarchiveasasyncattributeNameattributeTypeautocapitalizeautocompleteautocorrectautofocusautoplayaxisbackgroundbaseFrequencybaseProfilebgcolorblockingborderbordercolorbottommargincalcModecellpaddingcellspacingcharcharoffcharsetcheckedciteclassclassidclearclipPathUnitsclosedbycodecodebasecodetypecolorcolorspacecolscolspancommandcommandforcompactcontentcontenteditablecontextmenucontrolscoordscrossorigincustomelementregistrydatadataflddataformatasdatapagesizedatasrcdatetimedeclaredecodingdefaultdeferdefinitionURLdiffuseConstantdirdirnamedisableddownloaddraggabledropzoneedgeModeencodingenctypeenterkeyhinteventfacefetchpriorityfilterUnitsforformformactionformenctypeformmethodformnovalidateformtargetframeframeborderframespacingglyphRefgradientTransformgradientUnitsheadersheadingoffsetheadingresetheighthiddenhighhrefhreflanghspacehttp-equividimagesizesimagesrcsetinertinputmodeintegrityisismapitemiditempropitemrefitemscopeitemtypekernelMatrixkernelUnitLengthkeyPointskeySplineskeyTimeskindlabellanglanguageleftmarginlengthAdjustlimitingConeAnglelinklistloadinglongdesclooplowlowsrcmanifestmarginheightmarginwidthmarkerHeightmarkerUnitsmarkerWidthmaskContentUnitsmaskUnitsmaxmaxlengthmediamethodmethodsminminlengthmultiplemutednamenohrefnomodulenoncenoshadenovalidatenowrapnumOctavesonafterprintonauxclickonbeforeinputonbeforematchonbeforeprintonbeforetoggleonbeforeunloadonbluroncanceloncanplayoncanplaythroughonchangeonclickoncloseoncommandoncontextlostoncontextmenuoncontextrestoredoncopyoncuechangeoncutondblclickondragondragendondragenterondragleaveondragoverondragstartondropondurationchangeonemptiedonendedonerroronfocusonformdataonhashchangeoninputoninvalidonkeydownonkeypressonkeyuponlanguagechangeonloadonloadeddataonloadedmetadataonloadstartonmessageonmessageerroronmousedownonmouseenteronmouseleaveonmousemoveonmouseoutonmouseoveronmouseuponofflineononlineonpagehideonpagerevealonpageshowonpageswaponpasteonpauseonplayonplayingonpopstateonprogressonratechangeonrejectionhandledonresetonresizeonscrollonscrollendonsecuritypolicyviolationonseekedonseekingonselectonshowonslotchangeonstalledonstorageonsubmitonsuspendontimeupdateontoggleonunhandledrejectiononunloadonvolumechangeonwaitingonwheelopenoptimumpathLengthpatternpatternContentUnitspatternTransformpatternUnitspingplaceholderplaysinlinepointsAtXpointsAtYpointsAtZpopoverpopovertargetpopovertargetactionposterpreloadpreserveAlphapreserveAspectRatioprimitiveUnitsprofilereadonlyrefXrefYreferrerpolicyrelrepeatCountrepeatDurrequiredrequiredExtensionsrequiredFeaturesrevreversedrightmarginrowsrowspanrulessandboxschemescopescrollingselectedshadowrootclonableshadowrootcustomelementregistryshadowrootdelegatesfocusshadowrootmodeshadowrootserializableshadowrootslotassignmentshapesizesizesslotspanspecularConstantspecularExponentspellcheckspreadMethodsrcsrcdocsrclangsrcsetstandbystartstartOffsetstdDeviationstepstitchTilesstylesummarysurfaceScaleswitchsystemLanguagetabindextableValuestargettargetXtargetYtexttextLengthtitletopmargintranslatetypetypemustmatchurnusemapvalignvalueversionviewBoxviewTargetvlinkvspacewidthwrapwritingsuggestionsxChannelSelectoryChannelSelectorzoomAndPanhtmlxml-stylesheetaabbracronymaddressappletareaarticleasideaudiobbasebasefontbdibdobgsoundbigblinkblockquotebodybrbuttoncanvascaptioncentercitecodecolcolgroupdatadatalistdddeldetailsdfndialogdirdivdldtemembedfieldsetfigcaptionfigurefontfooterformframeframeseth1h2h3h4h5h6headheaderhgrouphrhtmliiframeimageimginputinsisindexkbdkeygenlabellegendlilinklistingmainmapmarkmarqueemenumenuitemmetametermulticolnavnextidnobrnoembednoframesnoscriptobjectoloptgroupoptionoutputpparampictureplaintextpreprogressqrbrprtrtcrubyssampscriptsearchsectionselectselectedcontentslotsmallsourcespacerspanstrikestrongstylesubsummarysuptabletbodytdtemplatetextareatfootththeadtimetitletrtrackttuulvarvideowbrxmpaaltGlyphaltGlyphDefaltGlyphItemanimateColoranimateMotionanimateTransformclipPathdescfeBlendfeColorMatrixfeComponentTransferfeCompositefeConvolveMatrixfeDiffuseLightingfeDisplacementMapfeDistantLightfeDropShadowfeFloodfeFuncAfeFuncBfeFuncGfeFuncRfeGaussianBlurfeImagefeMergefeMergeNodefeMorphologyfeOffsetfePointLightfeSpecularLightingfeSpotLightfeTilefeTurbulenceforeignObjectglyphReflinearGradientradialGradientscriptsvgtextPathtitleannotation-xmlmalignmarkmathmglyphmimnmomsmtextactuatearcrolehrefroleshowtitletypelangspacexlinkxmlns"
+
+/// Where each name begins in `LIST`, and where the last one ends: three digits for each, to the base 64.
+const PLACES: str = "00000400A00O00X00d00i00n00s01501M01R01U01b01d01i01v02602K02W02h02q02y03003A03N03Y03f03n03t04204E04M04X04i04m04t04-05505905E05L05Q05d05l05p05x06306806I06M06T06a06k06r06y07B07M07U07a07l08408808F08R08d08k08s08z09509C09H09U09j09m09t09_0A70AG0AO0AW0Ae0Al0Ax0B00B40BH0BS0BV0BZ0Bj0Bu0C20CG0CQ0CV0Cg0Cs0C-0DF0DS0DZ0Dm0Dy0E20E80EC0EG0EO0EU0Ee0Eg0Eq0E_0F40FD0FM0FO0FT0FZ0Fh0Fo0Fx0G30GF0GV0Ge0Go0Gw0G-0H30H70HF0HP0Hb0Hs0Hw0H-0I50ID0IH0IK0IQ0IY0Ik0Iv0J50JG0JR0Jh0Jq0Jt0K00K50KB0KI0KL0KU0Kc0Kh0Kl0Kr0Kz0L20L90LJ0LP0LZ0Ll0Lv0M60MJ0MW0Mk0My0N20NA0NJ0NZ0Nh0No0Nv0O20OF0OS0Oj0Op0O-0P30PD0PJ0PS0Pd0Po0Py0Q70QD0QT0Qc0Qj0Qq0Qx0R50RH0RO0RX0Rg0Rq0Rx0SB0SH0ST0Sj0Su0T10TF0TQ0Tc0To0Tz0U70UI0UR0Ua0Ui0Us0V20VC0VM0VT0Va0Vg0Vp0Vz0W70WJ0Wb0Wi0Wq0Wy0X70XW0Xe0Xn0Xv0X_0YB0YK0YT0Yb0Yk0Yw0Z20ZM0ZU0Zi0Zr0Zy0a00a70aH0aO0ah0ax0b70bB0bM0bX0bg0bp0by0c30cG0cZ0cf0cm0cz0dG0dU0db0dj0dn0dr0e30e60eH0eQ0eY0eq0f40f70fF0fQ0fU0fb0fg0fn0ft0fy0g50gD0gV0g-0hM0ha0hw0iI0iN0iR0iW0ia0ie0iu0j80jI0jU0jX0jd0jk0jq0jx0k00kB0kN0kR0kc0kh0ko0k-0l40lI0lQ0lb0lh0lo0lv0lz0m70mC0mL0mU0mY0ml0mo0mu0m-0n30nA0nH0nR0nW0nc0nh0nl0o10oH0oX0oh0ol0oz0oz0o-0p20p90pG0pM0pQ0pX0pc0ph0pi0pm0pu0px0p-0q50q80qD0qN0qR0qT0qZ0qf0qm0qs0qw0q-0r10r90rD0rL0rN0rQ0rX0ra0rg0rj0rm0ro0rq0rs0rx0s30sD0sJ0sN0sT0sX0sc0sk0sm0so0sq0ss0su0sw0s-0t40tA0tC0tG0tH0tN0tS0tV0ta0td0tk0tn0tt0ty0u20u40u80uF0uJ0uM0uQ0uX0ub0uj0un0us0u-0v10v70vB0vI0vQ0vY0ve0vg0vo0vu0v-0v_0w40wB0wK0wN0wV0wW0wY0wa0wc0wf0wj0wk0wo0wu0w-0x50xB0xQ0xU0xZ0xf0xl0xp0xv0x_0y40y70yE0yH0yM0yR0yT0yb0yj0yo0yq0yv0yz0z20z40z90zB0zC0zE0zH0zM0zP0zS0zT0zb0zm0zy0-80-L0-b0-j0-n0-u0_50_O0_Z0_p10410L10Z10l10s10z11411B11I11W11d11k11v12512D12P12h12s12y13813L13T13h13v13_14214A14F14T14d14h14n14p14r14t14v14-15515C15G15K15O15T15X15b15g15l15q"
+
+/// The namespace of names without one, as of most attributes.
+pub const IN_NONE: int = 0
+
+/// The namespace of HTML.
+pub const IN_HTML: int = 1
+
+/// The namespace of SVG.
+pub const IN_SVG: int = 2
+
+/// The namespace of MathML.
+pub const IN_MATHML: int = 3
+
+/// The namespace of XLINK.
+pub const IN_XLINK: int = 4
+
+/// The namespace of XML.
+pub const IN_XML: int = 5
+
+/// The namespace of XMLNS.
+pub const IN_XMLNS: int = 6
+
+const FIRST_HTML: int = 360
+
+const FIRST_SVG: int = 503
+
+const FIRST_MATHML: int = 545
+
+const FIRST_XLINK: int = 554
+
+const FIRST_XML: int = 561
+
+const FIRST_XMLNS: int = 563
+
+/// The attribute `abbr`.
+pub const AT_ABBR: int = 0
+
+/// The attribute `accept`.
+pub const AT_ACCEPT: int = 1
+
+/// The attribute `accept-charset`.
+pub const AT_ACCEPT_CHARSET: int = 2
+
+/// The attribute `accesskey`.
+pub const AT_ACCESSKEY: int = 3
+
+/// The attribute `action`.
+pub const AT_ACTION: int = 4
+
+/// The attribute `align`.
+pub const AT_ALIGN: int = 5
+
+/// The attribute `alink`.
+pub const AT_ALINK: int = 6
+
+/// The attribute `allow`.
+pub const AT_ALLOW: int = 7
+
+/// The attribute `allowfullscreen`.
+pub const AT_ALLOWFULLSCREEN: int = 8
+
+/// The attribute `allowtransparency`.
+pub const AT_ALLOWTRANSPARENCY: int = 9
+
+/// The attribute `alpha`.
+pub const AT_ALPHA: int = 10
+
+/// The attribute `alt`.
+pub const AT_ALT: int = 11
+
+/// The attribute `archive`.
+pub const AT_ARCHIVE: int = 12
+
+/// The attribute `as`.
+pub const AT_AS: int = 13
+
+/// The attribute `async`.
+pub const AT_ASYNC: int = 14
+
+/// The attribute `attributeName`.
+pub const AT_ATTRIBUTE_NAME: int = 15
+
+/// The attribute `attributeType`.
+pub const AT_ATTRIBUTE_TYPE: int = 16
+
+/// The attribute `autocapitalize`.
+pub const AT_AUTOCAPITALIZE: int = 17
+
+/// The attribute `autocomplete`.
+pub const AT_AUTOCOMPLETE: int = 18
+
+/// The attribute `autocorrect`.
+pub const AT_AUTOCORRECT: int = 19
+
+/// The attribute `autofocus`.
+pub const AT_AUTOFOCUS: int = 20
+
+/// The attribute `autoplay`.
+pub const AT_AUTOPLAY: int = 21
+
+/// The attribute `axis`.
+pub const AT_AXIS: int = 22
+
+/// The attribute `background`.
+pub const AT_BACKGROUND: int = 23
+
+/// The attribute `baseFrequency`.
+pub const AT_BASE_FREQUENCY: int = 24
+
+/// The attribute `baseProfile`.
+pub const AT_BASE_PROFILE: int = 25
+
+/// The attribute `bgcolor`.
+pub const AT_BGCOLOR: int = 26
+
+/// The attribute `blocking`.
+pub const AT_BLOCKING: int = 27
+
+/// The attribute `border`.
+pub const AT_BORDER: int = 28
+
+/// The attribute `bordercolor`.
+pub const AT_BORDERCOLOR: int = 29
+
+/// The attribute `bottommargin`.
+pub const AT_BOTTOMMARGIN: int = 30
+
+/// The attribute `calcMode`.
+pub const AT_CALC_MODE: int = 31
+
+/// The attribute `cellpadding`.
+pub const AT_CELLPADDING: int = 32
+
+/// The attribute `cellspacing`.
+pub const AT_CELLSPACING: int = 33
+
+/// The attribute `char`.
+pub const AT_CHAR: int = 34
+
+/// The attribute `charoff`.
+pub const AT_CHAROFF: int = 35
+
+/// The attribute `charset`.
+pub const AT_CHARSET: int = 36
+
+/// The attribute `checked`.
+pub const AT_CHECKED: int = 37
+
+/// The attribute `cite`.
+pub const AT_CITE: int = 38
+
+/// The attribute `class`.
+pub const AT_CLASS: int = 39
+
+/// The attribute `classid`.
+pub const AT_CLASSID: int = 40
+
+/// The attribute `clear`.
+pub const AT_CLEAR: int = 41
+
+/// The attribute `clipPathUnits`.
+pub const AT_CLIP_PATH_UNITS: int = 42
+
+/// The attribute `closedby`.
+pub const AT_CLOSEDBY: int = 43
+
+/// The attribute `code`.
+pub const AT_CODE: int = 44
+
+/// The attribute `codebase`.
+pub const AT_CODEBASE: int = 45
+
+/// The attribute `codetype`.
+pub const AT_CODETYPE: int = 46
+
+/// The attribute `color`.
+pub const AT_COLOR: int = 47
+
+/// The attribute `colorspace`.
+pub const AT_COLORSPACE: int = 48
+
+/// The attribute `cols`.
+pub const AT_COLS: int = 49
+
+/// The attribute `colspan`.
+pub const AT_COLSPAN: int = 50
+
+/// The attribute `command`.
+pub const AT_COMMAND: int = 51
+
+/// The attribute `commandfor`.
+pub const AT_COMMANDFOR: int = 52
+
+/// The attribute `compact`.
+pub const AT_COMPACT: int = 53
+
+/// The attribute `content`.
+pub const AT_CONTENT: int = 54
+
+/// The attribute `contenteditable`.
+pub const AT_CONTENTEDITABLE: int = 55
+
+/// The attribute `contextmenu`.
+pub const AT_CONTEXTMENU: int = 56
+
+/// The attribute `controls`.
+pub const AT_CONTROLS: int = 57
+
+/// The attribute `coords`.
+pub const AT_COORDS: int = 58
+
+/// The attribute `crossorigin`.
+pub const AT_CROSSORIGIN: int = 59
+
+/// The attribute `customelementregistry`.
+pub const AT_CUSTOMELEMENTREGISTRY: int = 60
+
+/// The attribute `data`.
+pub const AT_DATA: int = 61
+
+/// The attribute `datafld`.
+pub const AT_DATAFLD: int = 62
+
+/// The attribute `dataformatas`.
+pub const AT_DATAFORMATAS: int = 63
+
+/// The attribute `datapagesize`.
+pub const AT_DATAPAGESIZE: int = 64
+
+/// The attribute `datasrc`.
+pub const AT_DATASRC: int = 65
+
+/// The attribute `datetime`.
+pub const AT_DATETIME: int = 66
+
+/// The attribute `declare`.
+pub const AT_DECLARE: int = 67
+
+/// The attribute `decoding`.
+pub const AT_DECODING: int = 68
+
+/// The attribute `default`.
+pub const AT_DEFAULT: int = 69
+
+/// The attribute `defer`.
+pub const AT_DEFER: int = 70
+
+/// The attribute `definitionURL`.
+pub const AT_DEFINITION_URL: int = 71
+
+/// The attribute `diffuseConstant`.
+pub const AT_DIFFUSE_CONSTANT: int = 72
+
+/// The attribute `dir`.
+pub const AT_DIR: int = 73
+
+/// The attribute `dirname`.
+pub const AT_DIRNAME: int = 74
+
+/// The attribute `disabled`.
+pub const AT_DISABLED: int = 75
+
+/// The attribute `download`.
+pub const AT_DOWNLOAD: int = 76
+
+/// The attribute `draggable`.
+pub const AT_DRAGGABLE: int = 77
+
+/// The attribute `dropzone`.
+pub const AT_DROPZONE: int = 78
+
+/// The attribute `edgeMode`.
+pub const AT_EDGE_MODE: int = 79
+
+/// The attribute `encoding`.
+pub const AT_ENCODING: int = 80
+
+/// The attribute `enctype`.
+pub const AT_ENCTYPE: int = 81
+
+/// The attribute `enterkeyhint`.
+pub const AT_ENTERKEYHINT: int = 82
+
+/// The attribute `event`.
+pub const AT_EVENT: int = 83
+
+/// The attribute `face`.
+pub const AT_FACE: int = 84
+
+/// The attribute `fetchpriority`.
+pub const AT_FETCHPRIORITY: int = 85
+
+/// The attribute `filterUnits`.
+pub const AT_FILTER_UNITS: int = 86
+
+/// The attribute `for`.
+pub const AT_FOR: int = 87
+
+/// The attribute `form`.
+pub const AT_FORM: int = 88
+
+/// The attribute `formaction`.
+pub const AT_FORMACTION: int = 89
+
+/// The attribute `formenctype`.
+pub const AT_FORMENCTYPE: int = 90
+
+/// The attribute `formmethod`.
+pub const AT_FORMMETHOD: int = 91
+
+/// The attribute `formnovalidate`.
+pub const AT_FORMNOVALIDATE: int = 92
+
+/// The attribute `formtarget`.
+pub const AT_FORMTARGET: int = 93
+
+/// The attribute `frame`.
+pub const AT_FRAME: int = 94
+
+/// The attribute `frameborder`.
+pub const AT_FRAMEBORDER: int = 95
+
+/// The attribute `framespacing`.
+pub const AT_FRAMESPACING: int = 96
+
+/// The attribute `glyphRef`.
+pub const AT_GLYPH_REF: int = 97
+
+/// The attribute `gradientTransform`.
+pub const AT_GRADIENT_TRANSFORM: int = 98
+
+/// The attribute `gradientUnits`.
+pub const AT_GRADIENT_UNITS: int = 99
+
+/// The attribute `headers`.
+pub const AT_HEADERS: int = 100
+
+/// The attribute `headingoffset`.
+pub const AT_HEADINGOFFSET: int = 101
+
+/// The attribute `headingreset`.
+pub const AT_HEADINGRESET: int = 102
+
+/// The attribute `height`.
+pub const AT_HEIGHT: int = 103
+
+/// The attribute `hidden`.
+pub const AT_HIDDEN: int = 104
+
+/// The attribute `high`.
+pub const AT_HIGH: int = 105
+
+/// The attribute `href`.
+pub const AT_HREF: int = 106
+
+/// The attribute `hreflang`.
+pub const AT_HREFLANG: int = 107
+
+/// The attribute `hspace`.
+pub const AT_HSPACE: int = 108
+
+/// The attribute `http-equiv`.
+pub const AT_HTTP_EQUIV: int = 109
+
+/// The attribute `id`.
+pub const AT_ID: int = 110
+
+/// The attribute `imagesizes`.
+pub const AT_IMAGESIZES: int = 111
+
+/// The attribute `imagesrcset`.
+pub const AT_IMAGESRCSET: int = 112
+
+/// The attribute `inert`.
+pub const AT_INERT: int = 113
+
+/// The attribute `inputmode`.
+pub const AT_INPUTMODE: int = 114
+
+/// The attribute `integrity`.
+pub const AT_INTEGRITY: int = 115
+
+/// The attribute `is`.
+pub const AT_IS: int = 116
+
+/// The attribute `ismap`.
+pub const AT_ISMAP: int = 117
+
+/// The attribute `itemid`.
+pub const AT_ITEMID: int = 118
+
+/// The attribute `itemprop`.
+pub const AT_ITEMPROP: int = 119
+
+/// The attribute `itemref`.
+pub const AT_ITEMREF: int = 120
+
+/// The attribute `itemscope`.
+pub const AT_ITEMSCOPE: int = 121
+
+/// The attribute `itemtype`.
+pub const AT_ITEMTYPE: int = 122
+
+/// The attribute `kernelMatrix`.
+pub const AT_KERNEL_MATRIX: int = 123
+
+/// The attribute `kernelUnitLength`.
+pub const AT_KERNEL_UNIT_LENGTH: int = 124
+
+/// The attribute `keyPoints`.
+pub const AT_KEY_POINTS: int = 125
+
+/// The attribute `keySplines`.
+pub const AT_KEY_SPLINES: int = 126
+
+/// The attribute `keyTimes`.
+pub const AT_KEY_TIMES: int = 127
+
+/// The attribute `kind`.
+pub const AT_KIND: int = 128
+
+/// The attribute `label`.
+pub const AT_LABEL: int = 129
+
+/// The attribute `lang`.
+pub const AT_LANG: int = 130
+
+/// The attribute `language`.
+pub const AT_LANGUAGE: int = 131
+
+/// The attribute `leftmargin`.
+pub const AT_LEFTMARGIN: int = 132
+
+/// The attribute `lengthAdjust`.
+pub const AT_LENGTH_ADJUST: int = 133
+
+/// The attribute `limitingConeAngle`.
+pub const AT_LIMITING_CONE_ANGLE: int = 134
+
+/// The attribute `link`.
+pub const AT_LINK: int = 135
+
+/// The attribute `list`.
+pub const AT_LIST: int = 136
+
+/// The attribute `loading`.
+pub const AT_LOADING: int = 137
+
+/// The attribute `longdesc`.
+pub const AT_LONGDESC: int = 138
+
+/// The attribute `loop`.
+pub const AT_LOOP: int = 139
+
+/// The attribute `low`.
+pub const AT_LOW: int = 140
+
+/// The attribute `lowsrc`.
+pub const AT_LOWSRC: int = 141
+
+/// The attribute `manifest`.
+pub const AT_MANIFEST: int = 142
+
+/// The attribute `marginheight`.
+pub const AT_MARGINHEIGHT: int = 143
+
+/// The attribute `marginwidth`.
+pub const AT_MARGINWIDTH: int = 144
+
+/// The attribute `markerHeight`.
+pub const AT_MARKER_HEIGHT: int = 145
+
+/// The attribute `markerUnits`.
+pub const AT_MARKER_UNITS: int = 146
+
+/// The attribute `markerWidth`.
+pub const AT_MARKER_WIDTH: int = 147
+
+/// The attribute `maskContentUnits`.
+pub const AT_MASK_CONTENT_UNITS: int = 148
+
+/// The attribute `maskUnits`.
+pub const AT_MASK_UNITS: int = 149
+
+/// The attribute `max`.
+pub const AT_MAX: int = 150
+
+/// The attribute `maxlength`.
+pub const AT_MAXLENGTH: int = 151
+
+/// The attribute `media`.
+pub const AT_MEDIA: int = 152
+
+/// The attribute `method`.
+pub const AT_METHOD: int = 153
+
+/// The attribute `methods`.
+pub const AT_METHODS: int = 154
+
+/// The attribute `min`.
+pub const AT_MIN: int = 155
+
+/// The attribute `minlength`.
+pub const AT_MINLENGTH: int = 156
+
+/// The attribute `multiple`.
+pub const AT_MULTIPLE: int = 157
+
+/// The attribute `muted`.
+pub const AT_MUTED: int = 158
+
+/// The attribute `name`.
+pub const AT_NAME: int = 159
+
+/// The attribute `nohref`.
+pub const AT_NOHREF: int = 160
+
+/// The attribute `nomodule`.
+pub const AT_NOMODULE: int = 161
+
+/// The attribute `nonce`.
+pub const AT_NONCE: int = 162
+
+/// The attribute `noshade`.
+pub const AT_NOSHADE: int = 163
+
+/// The attribute `novalidate`.
+pub const AT_NOVALIDATE: int = 164
+
+/// The attribute `nowrap`.
+pub const AT_NOWRAP: int = 165
+
+/// The attribute `numOctaves`.
+pub const AT_NUM_OCTAVES: int = 166
+
+/// The attribute `onafterprint`.
+pub const AT_ONAFTERPRINT: int = 167
+
+/// The attribute `onauxclick`.
+pub const AT_ONAUXCLICK: int = 168
+
+/// The attribute `onbeforeinput`.
+pub const AT_ONBEFOREINPUT: int = 169
+
+/// The attribute `onbeforematch`.
+pub const AT_ONBEFOREMATCH: int = 170
+
+/// The attribute `onbeforeprint`.
+pub const AT_ONBEFOREPRINT: int = 171
+
+/// The attribute `onbeforetoggle`.
+pub const AT_ONBEFORETOGGLE: int = 172
+
+/// The attribute `onbeforeunload`.
+pub const AT_ONBEFOREUNLOAD: int = 173
+
+/// The attribute `onblur`.
+pub const AT_ONBLUR: int = 174
+
+/// The attribute `oncancel`.
+pub const AT_ONCANCEL: int = 175
+
+/// The attribute `oncanplay`.
+pub const AT_ONCANPLAY: int = 176
+
+/// The attribute `oncanplaythrough`.
+pub const AT_ONCANPLAYTHROUGH: int = 177
+
+/// The attribute `onchange`.
+pub const AT_ONCHANGE: int = 178
+
+/// The attribute `onclick`.
+pub const AT_ONCLICK: int = 179
+
+/// The attribute `onclose`.
+pub const AT_ONCLOSE: int = 180
+
+/// The attribute `oncommand`.
+pub const AT_ONCOMMAND: int = 181
+
+/// The attribute `oncontextlost`.
+pub const AT_ONCONTEXTLOST: int = 182
+
+/// The attribute `oncontextmenu`.
+pub const AT_ONCONTEXTMENU: int = 183
+
+/// The attribute `oncontextrestored`.
+pub const AT_ONCONTEXTRESTORED: int = 184
+
+/// The attribute `oncopy`.
+pub const AT_ONCOPY: int = 185
+
+/// The attribute `oncuechange`.
+pub const AT_ONCUECHANGE: int = 186
+
+/// The attribute `oncut`.
+pub const AT_ONCUT: int = 187
+
+/// The attribute `ondblclick`.
+pub const AT_ONDBLCLICK: int = 188
+
+/// The attribute `ondrag`.
+pub const AT_ONDRAG: int = 189
+
+/// The attribute `ondragend`.
+pub const AT_ONDRAGEND: int = 190
+
+/// The attribute `ondragenter`.
+pub const AT_ONDRAGENTER: int = 191
+
+/// The attribute `ondragleave`.
+pub const AT_ONDRAGLEAVE: int = 192
+
+/// The attribute `ondragover`.
+pub const AT_ONDRAGOVER: int = 193
+
+/// The attribute `ondragstart`.
+pub const AT_ONDRAGSTART: int = 194
+
+/// The attribute `ondrop`.
+pub const AT_ONDROP: int = 195
+
+/// The attribute `ondurationchange`.
+pub const AT_ONDURATIONCHANGE: int = 196
+
+/// The attribute `onemptied`.
+pub const AT_ONEMPTIED: int = 197
+
+/// The attribute `onended`.
+pub const AT_ONENDED: int = 198
+
+/// The attribute `onerror`.
+pub const AT_ONERROR: int = 199
+
+/// The attribute `onfocus`.
+pub const AT_ONFOCUS: int = 200
+
+/// The attribute `onformdata`.
+pub const AT_ONFORMDATA: int = 201
+
+/// The attribute `onhashchange`.
+pub const AT_ONHASHCHANGE: int = 202
+
+/// The attribute `oninput`.
+pub const AT_ONINPUT: int = 203
+
+/// The attribute `oninvalid`.
+pub const AT_ONINVALID: int = 204
+
+/// The attribute `onkeydown`.
+pub const AT_ONKEYDOWN: int = 205
+
+/// The attribute `onkeypress`.
+pub const AT_ONKEYPRESS: int = 206
+
+/// The attribute `onkeyup`.
+pub const AT_ONKEYUP: int = 207
+
+/// The attribute `onlanguagechange`.
+pub const AT_ONLANGUAGECHANGE: int = 208
+
+/// The attribute `onload`.
+pub const AT_ONLOAD: int = 209
+
+/// The attribute `onloadeddata`.
+pub const AT_ONLOADEDDATA: int = 210
+
+/// The attribute `onloadedmetadata`.
+pub const AT_ONLOADEDMETADATA: int = 211
+
+/// The attribute `onloadstart`.
+pub const AT_ONLOADSTART: int = 212
+
+/// The attribute `onmessage`.
+pub const AT_ONMESSAGE: int = 213
+
+/// The attribute `onmessageerror`.
+pub const AT_ONMESSAGEERROR: int = 214
+
+/// The attribute `onmousedown`.
+pub const AT_ONMOUSEDOWN: int = 215
+
+/// The attribute `onmouseenter`.
+pub const AT_ONMOUSEENTER: int = 216
+
+/// The attribute `onmouseleave`.
+pub const AT_ONMOUSELEAVE: int = 217
+
+/// The attribute `onmousemove`.
+pub const AT_ONMOUSEMOVE: int = 218
+
+/// The attribute `onmouseout`.
+pub const AT_ONMOUSEOUT: int = 219
+
+/// The attribute `onmouseover`.
+pub const AT_ONMOUSEOVER: int = 220
+
+/// The attribute `onmouseup`.
+pub const AT_ONMOUSEUP: int = 221
+
+/// The attribute `onoffline`.
+pub const AT_ONOFFLINE: int = 222
+
+/// The attribute `ononline`.
+pub const AT_ONONLINE: int = 223
+
+/// The attribute `onpagehide`.
+pub const AT_ONPAGEHIDE: int = 224
+
+/// The attribute `onpagereveal`.
+pub const AT_ONPAGEREVEAL: int = 225
+
+/// The attribute `onpageshow`.
+pub const AT_ONPAGESHOW: int = 226
+
+/// The attribute `onpageswap`.
+pub const AT_ONPAGESWAP: int = 227
+
+/// The attribute `onpaste`.
+pub const AT_ONPASTE: int = 228
+
+/// The attribute `onpause`.
+pub const AT_ONPAUSE: int = 229
+
+/// The attribute `onplay`.
+pub const AT_ONPLAY: int = 230
+
+/// The attribute `onplaying`.
+pub const AT_ONPLAYING: int = 231
+
+/// The attribute `onpopstate`.
+pub const AT_ONPOPSTATE: int = 232
+
+/// The attribute `onprogress`.
+pub const AT_ONPROGRESS: int = 233
+
+/// The attribute `onratechange`.
+pub const AT_ONRATECHANGE: int = 234
+
+/// The attribute `onrejectionhandled`.
+pub const AT_ONREJECTIONHANDLED: int = 235
+
+/// The attribute `onreset`.
+pub const AT_ONRESET: int = 236
+
+/// The attribute `onresize`.
+pub const AT_ONRESIZE: int = 237
+
+/// The attribute `onscroll`.
+pub const AT_ONSCROLL: int = 238
+
+/// The attribute `onscrollend`.
+pub const AT_ONSCROLLEND: int = 239
+
+/// The attribute `onsecuritypolicyviolation`.
+pub const AT_ONSECURITYPOLICYVIOLATION: int = 240
+
+/// The attribute `onseeked`.
+pub const AT_ONSEEKED: int = 241
+
+/// The attribute `onseeking`.
+pub const AT_ONSEEKING: int = 242
+
+/// The attribute `onselect`.
+pub const AT_ONSELECT: int = 243
+
+/// The attribute `onshow`.
+pub const AT_ONSHOW: int = 244
+
+/// The attribute `onslotchange`.
+pub const AT_ONSLOTCHANGE: int = 245
+
+/// The attribute `onstalled`.
+pub const AT_ONSTALLED: int = 246
+
+/// The attribute `onstorage`.
+pub const AT_ONSTORAGE: int = 247
+
+/// The attribute `onsubmit`.
+pub const AT_ONSUBMIT: int = 248
+
+/// The attribute `onsuspend`.
+pub const AT_ONSUSPEND: int = 249
+
+/// The attribute `ontimeupdate`.
+pub const AT_ONTIMEUPDATE: int = 250
+
+/// The attribute `ontoggle`.
+pub const AT_ONTOGGLE: int = 251
+
+/// The attribute `onunhandledrejection`.
+pub const AT_ONUNHANDLEDREJECTION: int = 252
+
+/// The attribute `onunload`.
+pub const AT_ONUNLOAD: int = 253
+
+/// The attribute `onvolumechange`.
+pub const AT_ONVOLUMECHANGE: int = 254
+
+/// The attribute `onwaiting`.
+pub const AT_ONWAITING: int = 255
+
+/// The attribute `onwheel`.
+pub const AT_ONWHEEL: int = 256
+
+/// The attribute `open`.
+pub const AT_OPEN: int = 257
+
+/// The attribute `optimum`.
+pub const AT_OPTIMUM: int = 258
+
+/// The attribute `pathLength`.
+pub const AT_PATH_LENGTH: int = 259
+
+/// The attribute `pattern`.
+pub const AT_PATTERN: int = 260
+
+/// The attribute `patternContentUnits`.
+pub const AT_PATTERN_CONTENT_UNITS: int = 261
+
+/// The attribute `patternTransform`.
+pub const AT_PATTERN_TRANSFORM: int = 262
+
+/// The attribute `patternUnits`.
+pub const AT_PATTERN_UNITS: int = 263
+
+/// The attribute `ping`.
+pub const AT_PING: int = 264
+
+/// The attribute `placeholder`.
+pub const AT_PLACEHOLDER: int = 265
+
+/// The attribute `playsinline`.
+pub const AT_PLAYSINLINE: int = 266
+
+/// The attribute `pointsAtX`.
+pub const AT_POINTS_AT_X: int = 267
+
+/// The attribute `pointsAtY`.
+pub const AT_POINTS_AT_Y: int = 268
+
+/// The attribute `pointsAtZ`.
+pub const AT_POINTS_AT_Z: int = 269
+
+/// The attribute `popover`.
+pub const AT_POPOVER: int = 270
+
+/// The attribute `popovertarget`.
+pub const AT_POPOVERTARGET: int = 271
+
+/// The attribute `popovertargetaction`.
+pub const AT_POPOVERTARGETACTION: int = 272
+
+/// The attribute `poster`.
+pub const AT_POSTER: int = 273
+
+/// The attribute `preload`.
+pub const AT_PRELOAD: int = 274
+
+/// The attribute `preserveAlpha`.
+pub const AT_PRESERVE_ALPHA: int = 275
+
+/// The attribute `preserveAspectRatio`.
+pub const AT_PRESERVE_ASPECT_RATIO: int = 276
+
+/// The attribute `primitiveUnits`.
+pub const AT_PRIMITIVE_UNITS: int = 277
+
+/// The attribute `profile`.
+pub const AT_PROFILE: int = 278
+
+/// The attribute `readonly`.
+pub const AT_READONLY: int = 279
+
+/// The attribute `refX`.
+pub const AT_REF_X: int = 280
+
+/// The attribute `refY`.
+pub const AT_REF_Y: int = 281
+
+/// The attribute `referrerpolicy`.
+pub const AT_REFERRERPOLICY: int = 282
+
+/// The attribute `rel`.
+pub const AT_REL: int = 283
+
+/// The attribute `repeatCount`.
+pub const AT_REPEAT_COUNT: int = 284
+
+/// The attribute `repeatDur`.
+pub const AT_REPEAT_DUR: int = 285
+
+/// The attribute `required`.
+pub const AT_REQUIRED: int = 286
+
+/// The attribute `requiredExtensions`.
+pub const AT_REQUIRED_EXTENSIONS: int = 287
+
+/// The attribute `requiredFeatures`.
+pub const AT_REQUIRED_FEATURES: int = 288
+
+/// The attribute `rev`.
+pub const AT_REV: int = 289
+
+/// The attribute `reversed`.
+pub const AT_REVERSED: int = 290
+
+/// The attribute `rightmargin`.
+pub const AT_RIGHTMARGIN: int = 291
+
+/// The attribute `rows`.
+pub const AT_ROWS: int = 292
+
+/// The attribute `rowspan`.
+pub const AT_ROWSPAN: int = 293
+
+/// The attribute `rules`.
+pub const AT_RULES: int = 294
+
+/// The attribute `sandbox`.
+pub const AT_SANDBOX: int = 295
+
+/// The attribute `scheme`.
+pub const AT_SCHEME: int = 296
+
+/// The attribute `scope`.
+pub const AT_SCOPE: int = 297
+
+/// The attribute `scrolling`.
+pub const AT_SCROLLING: int = 298
+
+/// The attribute `selected`.
+pub const AT_SELECTED: int = 299
+
+/// The attribute `shadowrootclonable`.
+pub const AT_SHADOWROOTCLONABLE: int = 300
+
+/// The attribute `shadowrootcustomelementregistry`.
+pub const AT_SHADOWROOTCUSTOMELEMENTREGISTRY: int = 301
+
+/// The attribute `shadowrootdelegatesfocus`.
+pub const AT_SHADOWROOTDELEGATESFOCUS: int = 302
+
+/// The attribute `shadowrootmode`.
+pub const AT_SHADOWROOTMODE: int = 303
+
+/// The attribute `shadowrootserializable`.
+pub const AT_SHADOWROOTSERIALIZABLE: int = 304
+
+/// The attribute `shadowrootslotassignment`.
+pub const AT_SHADOWROOTSLOTASSIGNMENT: int = 305
+
+/// The attribute `shape`.
+pub const AT_SHAPE: int = 306
+
+/// The attribute `size`.
+pub const AT_SIZE: int = 307
+
+/// The attribute `sizes`.
+pub const AT_SIZES: int = 308
+
+/// The attribute `slot`.
+pub const AT_SLOT: int = 309
+
+/// The attribute `span`.
+pub const AT_SPAN: int = 310
+
+/// The attribute `specularConstant`.
+pub const AT_SPECULAR_CONSTANT: int = 311
+
+/// The attribute `specularExponent`.
+pub const AT_SPECULAR_EXPONENT: int = 312
+
+/// The attribute `spellcheck`.
+pub const AT_SPELLCHECK: int = 313
+
+/// The attribute `spreadMethod`.
+pub const AT_SPREAD_METHOD: int = 314
+
+/// The attribute `src`.
+pub const AT_SRC: int = 315
+
+/// The attribute `srcdoc`.
+pub const AT_SRCDOC: int = 316
+
+/// The attribute `srclang`.
+pub const AT_SRCLANG: int = 317
+
+/// The attribute `srcset`.
+pub const AT_SRCSET: int = 318
+
+/// The attribute `standby`.
+pub const AT_STANDBY: int = 319
+
+/// The attribute `start`.
+pub const AT_START: int = 320
+
+/// The attribute `startOffset`.
+pub const AT_START_OFFSET: int = 321
+
+/// The attribute `stdDeviation`.
+pub const AT_STD_DEVIATION: int = 322
+
+/// The attribute `step`.
+pub const AT_STEP: int = 323
+
+/// The attribute `stitchTiles`.
+pub const AT_STITCH_TILES: int = 324
+
+/// The attribute `style`.
+pub const AT_STYLE: int = 325
+
+/// The attribute `summary`.
+pub const AT_SUMMARY: int = 326
+
+/// The attribute `surfaceScale`.
+pub const AT_SURFACE_SCALE: int = 327
+
+/// The attribute `switch`.
+pub const AT_SWITCH: int = 328
+
+/// The attribute `systemLanguage`.
+pub const AT_SYSTEM_LANGUAGE: int = 329
+
+/// The attribute `tabindex`.
+pub const AT_TABINDEX: int = 330
+
+/// The attribute `tableValues`.
+pub const AT_TABLE_VALUES: int = 331
+
+/// The attribute `target`.
+pub const AT_TARGET: int = 332
+
+/// The attribute `targetX`.
+pub const AT_TARGET_X: int = 333
+
+/// The attribute `targetY`.
+pub const AT_TARGET_Y: int = 334
+
+/// The attribute `text`.
+pub const AT_TEXT: int = 335
+
+/// The attribute `textLength`.
+pub const AT_TEXT_LENGTH: int = 336
+
+/// The attribute `title`.
+pub const AT_TITLE: int = 337
+
+/// The attribute `topmargin`.
+pub const AT_TOPMARGIN: int = 338
+
+/// The attribute `translate`.
+pub const AT_TRANSLATE: int = 339
+
+/// The attribute `type`.
+pub const AT_TYPE: int = 340
+
+/// The attribute `typemustmatch`.
+pub const AT_TYPEMUSTMATCH: int = 341
+
+/// The attribute `urn`.
+pub const AT_URN: int = 342
+
+/// The attribute `usemap`.
+pub const AT_USEMAP: int = 343
+
+/// The attribute `valign`.
+pub const AT_VALIGN: int = 344
+
+/// The attribute `value`.
+pub const AT_VALUE: int = 345
+
+/// The attribute `version`.
+pub const AT_VERSION: int = 346
+
+/// The attribute `viewBox`.
+pub const AT_VIEW_BOX: int = 347
+
+/// The attribute `viewTarget`.
+pub const AT_VIEW_TARGET: int = 348
+
+/// The attribute `vlink`.
+pub const AT_VLINK: int = 349
+
+/// The attribute `vspace`.
+pub const AT_VSPACE: int = 350
+
+/// The attribute `width`.
+pub const AT_WIDTH: int = 351
+
+/// The attribute `wrap`.
+pub const AT_WRAP: int = 352
+
+/// The attribute `writingsuggestions`.
+pub const AT_WRITINGSUGGESTIONS: int = 353
+
+/// The attribute `xChannelSelector`.
+pub const AT_X_CHANNEL_SELECTOR: int = 354
+
+/// The attribute `yChannelSelector`.
+pub const AT_Y_CHANNEL_SELECTOR: int = 355
+
+/// The attribute `zoomAndPan`.
+pub const AT_ZOOM_AND_PAN: int = 356
+
+/// The name `html`, of a document type or an instruction.
+pub const DOCTYPE_HTML: int = 357
+
+/// The name `xml-stylesheet`, of a document type or an instruction.
+pub const XML_STYLESHEET: int = 358
+
+/// The empty name, of a document type or an instruction.
+pub const EMPTY: int = 359
+
+/// The HTML element `a`.
+pub const A: int = 360
+
+/// The HTML element `abbr`.
+pub const ABBR: int = 361
+
+/// The HTML element `acronym`.
+pub const ACRONYM: int = 362
+
+/// The HTML element `address`.
+pub const ADDRESS: int = 363
+
+/// The HTML element `applet`.
+pub const APPLET: int = 364
+
+/// The HTML element `area`.
+pub const AREA: int = 365
+
+/// The HTML element `article`.
+pub const ARTICLE: int = 366
+
+/// The HTML element `aside`.
+pub const ASIDE: int = 367
+
+/// The HTML element `audio`.
+pub const AUDIO: int = 368
+
+/// The HTML element `b`.
+pub const B: int = 369
+
+/// The HTML element `base`.
+pub const BASE: int = 370
+
+/// The HTML element `basefont`.
+pub const BASEFONT: int = 371
+
+/// The HTML element `bdi`.
+pub const BDI: int = 372
+
+/// The HTML element `bdo`.
+pub const BDO: int = 373
+
+/// The HTML element `bgsound`.
+pub const BGSOUND: int = 374
+
+/// The HTML element `big`.
+pub const BIG: int = 375
+
+/// The HTML element `blink`.
+pub const BLINK: int = 376
+
+/// The HTML element `blockquote`.
+pub const BLOCKQUOTE: int = 377
+
+/// The HTML element `body`.
+pub const BODY: int = 378
+
+/// The HTML element `br`.
+pub const BR: int = 379
+
+/// The HTML element `button`.
+pub const BUTTON: int = 380
+
+/// The HTML element `canvas`.
+pub const CANVAS: int = 381
+
+/// The HTML element `caption`.
+pub const CAPTION: int = 382
+
+/// The HTML element `center`.
+pub const CENTER: int = 383
+
+/// The HTML element `cite`.
+pub const CITE: int = 384
+
+/// The HTML element `code`.
+pub const CODE: int = 385
+
+/// The HTML element `col`.
+pub const COL: int = 386
+
+/// The HTML element `colgroup`.
+pub const COLGROUP: int = 387
+
+/// The HTML element `data`.
+pub const DATA: int = 388
+
+/// The HTML element `datalist`.
+pub const DATALIST: int = 389
+
+/// The HTML element `dd`.
+pub const DD: int = 390
+
+/// The HTML element `del`.
+pub const DEL: int = 391
+
+/// The HTML element `details`.
+pub const DETAILS: int = 392
+
+/// The HTML element `dfn`.
+pub const DFN: int = 393
+
+/// The HTML element `dialog`.
+pub const DIALOG: int = 394
+
+/// The HTML element `dir`.
+pub const DIR: int = 395
+
+/// The HTML element `div`.
+pub const DIV: int = 396
+
+/// The HTML element `dl`.
+pub const DL: int = 397
+
+/// The HTML element `dt`.
+pub const DT: int = 398
+
+/// The HTML element `em`.
+pub const EM: int = 399
+
+/// The HTML element `embed`.
+pub const EMBED: int = 400
+
+/// The HTML element `fieldset`.
+pub const FIELDSET: int = 401
+
+/// The HTML element `figcaption`.
+pub const FIGCAPTION: int = 402
+
+/// The HTML element `figure`.
+pub const FIGURE: int = 403
+
+/// The HTML element `font`.
+pub const FONT: int = 404
+
+/// The HTML element `footer`.
+pub const FOOTER: int = 405
+
+/// The HTML element `form`.
+pub const FORM: int = 406
+
+/// The HTML element `frame`.
+pub const FRAME: int = 407
+
+/// The HTML element `frameset`.
+pub const FRAMESET: int = 408
+
+/// The HTML element `h1`.
+pub const H1: int = 409
+
+/// The HTML element `h2`.
+pub const H2: int = 410
+
+/// The HTML element `h3`.
+pub const H3: int = 411
+
+/// The HTML element `h4`.
+pub const H4: int = 412
+
+/// The HTML element `h5`.
+pub const H5: int = 413
+
+/// The HTML element `h6`.
+pub const H6: int = 414
+
+/// The HTML element `head`.
+pub const HEAD: int = 415
+
+/// The HTML element `header`.
+pub const HEADER: int = 416
+
+/// The HTML element `hgroup`.
+pub const HGROUP: int = 417
+
+/// The HTML element `hr`.
+pub const HR: int = 418
+
+/// The HTML element `html`.
+pub const HTML: int = 419
+
+/// The HTML element `i`.
+pub const I: int = 420
+
+/// The HTML element `iframe`.
+pub const IFRAME: int = 421
+
+/// The HTML element `image`.
+pub const IMAGE: int = 422
+
+/// The HTML element `img`.
+pub const IMG: int = 423
+
+/// The HTML element `input`.
+pub const INPUT: int = 424
+
+/// The HTML element `ins`.
+pub const INS: int = 425
+
+/// The HTML element `isindex`.
+pub const ISINDEX: int = 426
+
+/// The HTML element `kbd`.
+pub const KBD: int = 427
+
+/// The HTML element `keygen`.
+pub const KEYGEN: int = 428
+
+/// The HTML element `label`.
+pub const LABEL: int = 429
+
+/// The HTML element `legend`.
+pub const LEGEND: int = 430
+
+/// The HTML element `li`.
+pub const LI: int = 431
+
+/// The HTML element `link`.
+pub const LINK: int = 432
+
+/// The HTML element `listing`.
+pub const LISTING: int = 433
+
+/// The HTML element `main`.
+pub const MAIN: int = 434
+
+/// The HTML element `map`.
+pub const MAP: int = 435
+
+/// The HTML element `mark`.
+pub const MARK: int = 436
+
+/// The HTML element `marquee`.
+pub const MARQUEE: int = 437
+
+/// The HTML element `menu`.
+pub const MENU: int = 438
+
+/// The HTML element `menuitem`.
+pub const MENUITEM: int = 439
+
+/// The HTML element `meta`.
+pub const META: int = 440
+
+/// The HTML element `meter`.
+pub const METER: int = 441
+
+/// The HTML element `multicol`.
+pub const MULTICOL: int = 442
+
+/// The HTML element `nav`.
+pub const NAV: int = 443
+
+/// The HTML element `nextid`.
+pub const NEXTID: int = 444
+
+/// The HTML element `nobr`.
+pub const NOBR: int = 445
+
+/// The HTML element `noembed`.
+pub const NOEMBED: int = 446
+
+/// The HTML element `noframes`.
+pub const NOFRAMES: int = 447
+
+/// The HTML element `noscript`.
+pub const NOSCRIPT: int = 448
+
+/// The HTML element `object`.
+pub const OBJECT: int = 449
+
+/// The HTML element `ol`.
+pub const OL: int = 450
+
+/// The HTML element `optgroup`.
+pub const OPTGROUP: int = 451
+
+/// The HTML element `option`.
+pub const OPTION: int = 452
+
+/// The HTML element `output`.
+pub const OUTPUT: int = 453
+
+/// The HTML element `p`.
+pub const P: int = 454
+
+/// The HTML element `param`.
+pub const PARAM: int = 455
+
+/// The HTML element `picture`.
+pub const PICTURE: int = 456
+
+/// The HTML element `plaintext`.
+pub const PLAINTEXT: int = 457
+
+/// The HTML element `pre`.
+pub const PRE: int = 458
+
+/// The HTML element `progress`.
+pub const PROGRESS: int = 459
+
+/// The HTML element `q`.
+pub const Q: int = 460
+
+/// The HTML element `rb`.
+pub const RB: int = 461
+
+/// The HTML element `rp`.
+pub const RP: int = 462
+
+/// The HTML element `rt`.
+pub const RT: int = 463
+
+/// The HTML element `rtc`.
+pub const RTC: int = 464
+
+/// The HTML element `ruby`.
+pub const RUBY: int = 465
+
+/// The HTML element `s`.
+pub const S: int = 466
+
+/// The HTML element `samp`.
+pub const SAMP: int = 467
+
+/// The HTML element `script`.
+pub const SCRIPT: int = 468
+
+/// The HTML element `search`.
+pub const SEARCH: int = 469
+
+/// The HTML element `section`.
+pub const SECTION: int = 470
+
+/// The HTML element `select`.
+pub const SELECT: int = 471
+
+/// The HTML element `selectedcontent`.
+pub const SELECTEDCONTENT: int = 472
+
+/// The HTML element `slot`.
+pub const SLOT: int = 473
+
+/// The HTML element `small`.
+pub const SMALL: int = 474
+
+/// The HTML element `source`.
+pub const SOURCE: int = 475
+
+/// The HTML element `spacer`.
+pub const SPACER: int = 476
+
+/// The HTML element `span`.
+pub const SPAN: int = 477
+
+/// The HTML element `strike`.
+pub const STRIKE: int = 478
+
+/// The HTML element `strong`.
+pub const STRONG: int = 479
+
+/// The HTML element `style`.
+pub const STYLE: int = 480
+
+/// The HTML element `sub`.
+pub const SUB: int = 481
+
+/// The HTML element `summary`.
+pub const SUMMARY: int = 482
+
+/// The HTML element `sup`.
+pub const SUP: int = 483
+
+/// The HTML element `table`.
+pub const TABLE: int = 484
+
+/// The HTML element `tbody`.
+pub const TBODY: int = 485
+
+/// The HTML element `td`.
+pub const TD: int = 486
+
+/// The HTML element `template`.
+pub const TEMPLATE: int = 487
+
+/// The HTML element `textarea`.
+pub const TEXTAREA: int = 488
+
+/// The HTML element `tfoot`.
+pub const TFOOT: int = 489
+
+/// The HTML element `th`.
+pub const TH: int = 490
+
+/// The HTML element `thead`.
+pub const THEAD: int = 491
+
+/// The HTML element `time`.
+pub const TIME: int = 492
+
+/// The HTML element `title`.
+pub const TITLE: int = 493
+
+/// The HTML element `tr`.
+pub const TR: int = 494
+
+/// The HTML element `track`.
+pub const TRACK: int = 495
+
+/// The HTML element `tt`.
+pub const TT: int = 496
+
+/// The HTML element `u`.
+pub const U: int = 497
+
+/// The HTML element `ul`.
+pub const UL: int = 498
+
+/// The HTML element `var`.
+pub const VAR: int = 499
+
+/// The HTML element `video`.
+pub const VIDEO: int = 500
+
+/// The HTML element `wbr`.
+pub const WBR: int = 501
+
+/// The HTML element `xmp`.
+pub const XMP: int = 502
+
+/// The SVG element `a`.
+pub const SVG_A: int = 503
+
+/// The SVG element `altGlyph`.
+pub const SVG_ALT_GLYPH: int = 504
+
+/// The SVG element `altGlyphDef`.
+pub const SVG_ALT_GLYPH_DEF: int = 505
+
+/// The SVG element `altGlyphItem`.
+pub const SVG_ALT_GLYPH_ITEM: int = 506
+
+/// The SVG element `animateColor`.
+pub const SVG_ANIMATE_COLOR: int = 507
+
+/// The SVG element `animateMotion`.
+pub const SVG_ANIMATE_MOTION: int = 508
+
+/// The SVG element `animateTransform`.
+pub const SVG_ANIMATE_TRANSFORM: int = 509
+
+/// The SVG element `clipPath`.
+pub const SVG_CLIP_PATH: int = 510
+
+/// The SVG element `desc`.
+pub const SVG_DESC: int = 511
+
+/// The SVG element `feBlend`.
+pub const SVG_FE_BLEND: int = 512
+
+/// The SVG element `feColorMatrix`.
+pub const SVG_FE_COLOR_MATRIX: int = 513
+
+/// The SVG element `feComponentTransfer`.
+pub const SVG_FE_COMPONENT_TRANSFER: int = 514
+
+/// The SVG element `feComposite`.
+pub const SVG_FE_COMPOSITE: int = 515
+
+/// The SVG element `feConvolveMatrix`.
+pub const SVG_FE_CONVOLVE_MATRIX: int = 516
+
+/// The SVG element `feDiffuseLighting`.
+pub const SVG_FE_DIFFUSE_LIGHTING: int = 517
+
+/// The SVG element `feDisplacementMap`.
+pub const SVG_FE_DISPLACEMENT_MAP: int = 518
+
+/// The SVG element `feDistantLight`.
+pub const SVG_FE_DISTANT_LIGHT: int = 519
+
+/// The SVG element `feDropShadow`.
+pub const SVG_FE_DROP_SHADOW: int = 520
+
+/// The SVG element `feFlood`.
+pub const SVG_FE_FLOOD: int = 521
+
+/// The SVG element `feFuncA`.
+pub const SVG_FE_FUNC_A: int = 522
+
+/// The SVG element `feFuncB`.
+pub const SVG_FE_FUNC_B: int = 523
+
+/// The SVG element `feFuncG`.
+pub const SVG_FE_FUNC_G: int = 524
+
+/// The SVG element `feFuncR`.
+pub const SVG_FE_FUNC_R: int = 525
+
+/// The SVG element `feGaussianBlur`.
+pub const SVG_FE_GAUSSIAN_BLUR: int = 526
+
+/// The SVG element `feImage`.
+pub const SVG_FE_IMAGE: int = 527
+
+/// The SVG element `feMerge`.
+pub const SVG_FE_MERGE: int = 528
+
+/// The SVG element `feMergeNode`.
+pub const SVG_FE_MERGE_NODE: int = 529
+
+/// The SVG element `feMorphology`.
+pub const SVG_FE_MORPHOLOGY: int = 530
+
+/// The SVG element `feOffset`.
+pub const SVG_FE_OFFSET: int = 531
+
+/// The SVG element `fePointLight`.
+pub const SVG_FE_POINT_LIGHT: int = 532
+
+/// The SVG element `feSpecularLighting`.
+pub const SVG_FE_SPECULAR_LIGHTING: int = 533
+
+/// The SVG element `feSpotLight`.
+pub const SVG_FE_SPOT_LIGHT: int = 534
+
+/// The SVG element `feTile`.
+pub const SVG_FE_TILE: int = 535
+
+/// The SVG element `feTurbulence`.
+pub const SVG_FE_TURBULENCE: int = 536
+
+/// The SVG element `foreignObject`.
+pub const SVG_FOREIGN_OBJECT: int = 537
+
+/// The SVG element `glyphRef`.
+pub const SVG_GLYPH_REF: int = 538
+
+/// The SVG element `linearGradient`.
+pub const SVG_LINEAR_GRADIENT: int = 539
+
+/// The SVG element `radialGradient`.
+pub const SVG_RADIAL_GRADIENT: int = 540
+
+/// The SVG element `script`.
+pub const SVG_SCRIPT: int = 541
+
+/// The SVG element `svg`.
+pub const SVG_SVG: int = 542
+
+/// The SVG element `textPath`.
+pub const SVG_TEXT_PATH: int = 543
+
+/// The SVG element `title`.
+pub const SVG_TITLE: int = 544
+
+/// The MathML element `annotation-xml`.
+pub const MATH_ANNOTATION_XML: int = 545
+
+/// The MathML element `malignmark`.
+pub const MATH_MALIGNMARK: int = 546
+
+/// The MathML element `math`.
+pub const MATH_MATH: int = 547
+
+/// The MathML element `mglyph`.
+pub const MATH_MGLYPH: int = 548
+
+/// The MathML element `mi`.
+pub const MATH_MI: int = 549
+
+/// The MathML element `mn`.
+pub const MATH_MN: int = 550
+
+/// The MathML element `mo`.
+pub const MATH_MO: int = 551
+
+/// The MathML element `ms`.
+pub const MATH_MS: int = 552
+
+/// The MathML element `mtext`.
+pub const MATH_MTEXT: int = 553
+
+/// The XLINK attribute `actuate`.
+pub const XLINK_ACTUATE: int = 554
+
+/// The XLINK attribute `arcrole`.
+pub const XLINK_ARCROLE: int = 555
+
+/// The XLINK attribute `href`.
+pub const XLINK_HREF: int = 556
+
+/// The XLINK attribute `role`.
+pub const XLINK_ROLE: int = 557
+
+/// The XLINK attribute `show`.
+pub const XLINK_SHOW: int = 558
+
+/// The XLINK attribute `title`.
+pub const XLINK_TITLE: int = 559
+
+/// The XLINK attribute `type`.
+pub const XLINK_TYPE: int = 560
+
+/// The XML attribute `lang`.
+pub const XML_LANG: int = 561
+
+/// The XML attribute `space`.
+pub const XML_SPACE: int = 562
+
+/// The XMLNS attribute `xlink`.
+pub const XMLNS_XLINK: int = 563
+
+/// The XMLNS attribute `xmlns`.
+pub const XMLNS_XMLNS: int = 564

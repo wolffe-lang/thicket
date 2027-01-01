@@ -1,0 +1,145 @@
+//! The document: a tree of elements and texts in flat lists of numbers. It knows nothing of HTML's rules, of styles, or of boxes.
+//!
+//! A node is a number from 0, and node 0 is the document. As a link 0 means none. Everything lies in the region in which `doc` was called, and ends with
+//! it. After `doc` the lists are only pushed to, reserved, reset, or stored into by index, since a parser works from inside of a shorter region.
+
+use thicket.names
+use thicket.narrow.place
+
+/// The kinds of a node.
+pub const DOCUMENT: int = 0
+
+/// An element.
+pub const ELEMENT: int = 1
+
+/// A run of text.
+pub const TEXT: int = 2
+
+/// A comment.
+pub const COMMENT: int = 3
+
+/// A document type.
+pub const DOCTYPE: int = 4
+
+/// A processing instruction.
+pub const INSTRUCTION: int = 5
+
+/// The content of a template, or a place to build in. It is nobody's child.
+pub const FRAGMENT: int = 6
+
+/// A node that was given back.
+pub const GONE: int = 7
+
+/// The modes of a document, which decide whether classes and identifiers match without regard to case.
+pub const NO_QUIRKS: int = 0
+
+/// As the HTML standard's limited quirks.
+pub const LIMITED: int = 1
+
+/// As its quirks.
+pub const QUIRKS: int = 2
+
+// The bits of a node, beside its kind in the lowest three.
+const KIND: int = 7
+
+const LOOSE: int = 16
+
+const HAS_NOTE: int = 32
+
+// Whether calls that trust their caller look all the same. The rows are run with a copy in which this is true.
+const LOOKS: bool = false
+
+// A rare fact about a node. Of a note that is not in use `what` is 0, and `next` leads to another such.
+struct Note {
+    node: place.Place,
+    what: place.Place,
+    a: place.Place,
+    b: place.Place,
+    c: place.Place,
+    d: place.Place,
+    next: place.Place,
+}
+
+/// A document.
+pub struct Doc {
+    // For each node: its parent, its first child, its next sibling, and the one before it, which for a first child is the last one.
+    pub(pkg) up: List[place.Place],
+    pub(pkg) first: List[place.Place],
+    pub(pkg) next: List[place.Place],
+    pub(pkg) prev: List[place.Place],
+    // The name of an element or a document type, the length of a text, the template of a fragment; and where a text begins.
+    pub(pkg) one: List[place.Place],
+    pub(pkg) two: List[place.Place],
+    pub(pkg) bits: List[u16],
+    // All text, as UTF-8.
+    pub(pkg) text: List[byte],
+    pub(pkg) notes: List[Note],
+    // The slots that lead to a node's first note: 0 in an empty one, the impossible place in a deleted one, else the note's number and 1.
+    pub(pkg) note_at: List[place.Place],
+    pub(pkg) mode: int,
+    pub(pkg) changes: int,
+    pub(pkg) noted: int,
+    // The first note that is not in use, and 1, or 0; how many slots are full, and how many deleted; and which power of 2 they all are.
+    free_note: int,
+    full: int,
+    deleted: int,
+    power: int,
+}
+
+/// An empty document, in the region that is current, with room as guessed.
+pub fn doc(guess: names.Guess) -> Doc {
+    var d = Doc {
+        up: List[place.Place](),
+        first: List[place.Place](),
+        next: List[place.Place](),
+        prev: List[place.Place](),
+        one: List[place.Place](),
+        two: List[place.Place](),
+        bits: List[u16](),
+        text: List[byte](),
+        notes: List[Note](),
+        note_at: List[place.Place](),
+        mode: NO_QUIRKS,
+        changes: 0,
+        noted: 0,
+        free_note: 0,
+        full: 0,
+        deleted: 0,
+        power: 0,
+    }
+    (mut d.up).reserve(guess.nodes)
+    (mut d.first).reserve(guess.nodes)
+    (mut d.next).reserve(guess.nodes)
+    (mut d.prev).reserve(guess.nodes)
+    (mut d.one).reserve(guess.nodes)
+    (mut d.two).reserve(guess.nodes)
+    (mut d.bits).reserve(guess.nodes)
+    (mut d.text).reserve(guess.bytes)
+    let root = make(mut d, DOCUMENT, 0, 0)
+    d.bits[root] = DOCUMENT as u16
+    d.changes = 0
+    d
+}
+
+/// The bytes that are in use in its tables.
+pub fn size(d: Doc) -> int {
+    // Of each node six places and two bytes of bits; of a note seven places.
+    place.bytes(6 * d.up.len + 7 * d.notes.len + d.note_at.len) + 2 * d.up.len + d.text.len
+}
+
+/// Its mode.
+pub fn mode(d: Doc) -> int { d.mode }
+
+/// Sets the mode.
+pub fn set_mode(mut d: Doc, m: int) {
+    assert(m >= NO_QUIRKS && m <= QUIRKS, "set_mode: there is no such mode")
+    if m == d.mode then return
+    d.mode = m
+    d.changes += 1
+}
+
+/// How often it was changed: whoever keeps something worked out from it can see by this number that it is old.
+pub fn changes(d: Doc) -> int { d.changes }
+
+/// How many nodes were ever made, node 0 among them.
+pub fn count(d: Doc) -> int { d.up.len }

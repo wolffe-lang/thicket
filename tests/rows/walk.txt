@@ -1,0 +1,75 @@
+[walk.order]
+element @P
+= 1
+append 0 1
+element @Q
+= 2
+append 1 2
+text :a
+= 3
+append 2 3
+text :b
+= 4
+append 1 4
+element @B
+= 5
+append 0 5
+order 0
+= 0 1 2 3 4 5
+
+[walk.past]
+element @P
+= 1
+append 0 1
+element @Q
+= 2
+append 1 2
+text :a
+= 3
+append 2 3
+text :b
+= 4
+append 1 4
+element @B
+= 5
+append 0 5
+order 0 2
+= 0 1 2 4 5
+order 0 1
+= 0 1 5
+order 1 1
+= 1
+
+[walk.inside-top]
+element @P
+= 1
+append 0 1
+element @Q
+= 2
+append 1 2
+text :a
+= 3
+append 2 3
+element @B
+= 4
+append 0 4
+order 1
+= 1 2 3
+order 2
+= 2 3
+order 3
+= 3
+
+[walk.loose]
+element @P
+= 1
+append 0 1
+element @Q
+= 2
+text :a
+= 3
+append 2 3
+order 2
+= 2 3
+order 3
+= 3

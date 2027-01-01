@@ -1,0 +1,155 @@
+# Documents that are spoiled by hand, past all calls: `check` names just the rule that is broken. The marks of a node are 16 for a loose one and 32 for one
+# with a note, beside its kind.
+
+[check.1.links]
+element @P
+= 1
+append 0 1
+element @Q
+= 2
+append 0 2
+element @B
+= 3
+append 0 3
+text :é
+= 4
+append 2 4
+check
+= sound
+spoil prev 3 1
+check
+= broken 1
+
+[check.1.last]
+element @P
+= 1
+append 0 1
+element @Q
+= 2
+append 0 2
+element @B
+= 3
+append 0 3
+text :é
+= 4
+append 2 4
+spoil prev 1 2
+check
+= broken 1
+
+[check.2.not-reached]
+element @P
+= 1
+append 0 1
+element @Q
+= 2
+append 0 2
+element @B
+= 3
+append 0 3
+text :é
+= 4
+append 2 4
+element @I
+= 5
+check
+= sound
+spoil bits 5 1
+check
+= broken 2
+
+[check.2.host]
+element @P
+= 1
+append 0 1
+element @Q
+= 2
+append 0 2
+element @B
+= 3
+append 0 3
+text :é
+= 4
+append 2 4
+element @TEMPLATE
+= 5
+fragment
+= 6
+set_content 5 6
+check
+= sound
+spoil one 6 0
+check
+= broken 2
+
+[check.3.beyond]
+element @P
+= 1
+append 0 1
+element @Q
+= 2
+append 0 2
+element @B
+= 3
+append 0 3
+text :é
+= 4
+append 2 4
+spoil one 4 3
+check
+= broken 3
+
+[check.3.inside-of-a-letter]
+element @P
+= 1
+append 0 1
+element @Q
+= 2
+append 0 2
+element @B
+= 3
+append 0 3
+text :é
+= 4
+append 2 4
+spoil one 4 1
+check
+= broken 3
+
+[check.6.bit]
+element @P
+= 1
+append 0 1
+element @Q
+= 2
+append 0 2
+element @B
+= 3
+append 0 3
+text :é
+= 4
+append 2 4
+instruction @EMPTY :a
+= 5
+check
+= sound
+spoil bits 5 21
+check
+= broken 6
+
+[check.6.no-note]
+element @P
+= 1
+append 0 1
+element @Q
+= 2
+append 0 2
+element @B
+= 3
+append 0 3
+text :é
+= 4
+append 2 4
+spoil bits 1 33
+check
+= broken 6

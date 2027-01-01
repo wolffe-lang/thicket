@@ -74,9 +74,9 @@ def skips(tree=ROOT):
     return dict(x.split(maxsplit=1) for x in (tree / "tests/skips.txt").read_text().split("\n") if x and x[0] != "#")
 
 
-def stage(work, tree=ROOT, small=True, control=False):
+def stage(work, tree=ROOT, small=True, control=False, looks=False):
     """Fills work/thicket, which a program in work/NAME/ names by a link beside it. As `control` it has a second copy of the ordinary
-    form in the place of the wide one."""
+    form in the place of the wide one. With `looks` the calls that trust their caller look all the same."""
     home = work / ("source" if control else "thicket")
     shutil.rmtree(work, ignore_errors=True)
     home.mkdir(parents=True)
@@ -86,6 +86,12 @@ def stage(work, tree=ROOT, small=True, control=False):
     if small:
         copied(tree / "bench/narrow", home / "narrow")
         shutil.copy(home / "narrow/columns/work.lu", home / "narrow/records/work.lu")
+    if looks:
+        file = home / "narrow/doc/doc.lu"
+        text, off = file.read_text(), "const LOOKS: bool = false\n"
+        if text.count(off) != 1:
+            raise SystemExit("FAIL narrow/doc/doc.lu must have LOOKS once, and false")
+        file.write_text(text.replace(off, "const LOOKS: bool = true\n"))
     if control:
         tool("make-wide").control(home, work / "thicket")
         return work / "thicket"

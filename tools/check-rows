@@ -11,9 +11,12 @@
 Each row is a program and what it must say. Rows of a doubled module run once for each form: `.narrow` as the source stands, `.wide` and `.tiny`
 with the forms that tools/make-wide makes, all with the same answers. A row that tests/skips.txt names is not run on lupin, and a line says so. `region.peak`
 is the release build's alone: fifty documents, one after the other, may hold no more at once than PEAK_BAR documents' memory, in each of five runs, by what
-Linux on x86-64 says; elsewhere that is recorded, and there too until the bar has been seen to catch its planted fault. `region.reserve` records, on Linux alone, what the runtime keeps of a document for the next one. The row `region.two-widths` is a tool of its own, tools/check-widths.
+Linux on x86-64 says; elsewhere that is recorded, and there too until the bar has been seen to catch its planted fault. `region.reserve` records, on Linux alone, what the runtime keeps of a document for the next one. The rows of tests/rows are scripts of calls that
+tests/chain runs; `random.chains` is made by tools/model.py, which answers it too, `name.fixed-all` asks for every name of the fixed list, and `name.of-the-rules` for those in tests/rules.txt. The row
+`region.two-widths` is a tool of its own, tools/check-widths.
 """
 import argparse
+import hashlib
 import json
 import os
 import platform
@@ -24,6 +27,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import forms  # noqa: E402
+import model  # noqa: E402
+import scripts  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / ".work" / "rows"
@@ -31,7 +36,7 @@ ENGINES = ("native", "release", "checked", "lupin")
 FORMS = {"narrow": "thicket.narrow.", "wide": "thicket.wide.", "tiny": "thicket.tests.tiny."}
 # Bytes for each node, by form: six places and the marks.
 EACH = {"narrow": 26, "wide": 50, "tiny": 14}
-SECONDS = 300
+SECONDS = int(os.environ.get("SECONDS_FOR_A_ROW", "300"))
 # The most that `region.peak` may say, for documents that are given just the room that they need. Runs gave up to 0.9981; one list of places kept beyond its
 # document adds 0.14 or more.
 PEAK_BAR = 1.05
@@ -71,6 +76,43 @@ def changed():
     for b in dump:
         mark = (mark * 31 + b) % 1000003
     return f"{total} {2 * rounds + 1} {len(dump)} {mark}\n"
+
+
+def marked(nodes):
+    """How many nodes, and the number that tells their order, as tests/regions/large works it out."""
+    mark = 0
+    for n in nodes:
+        mark = (mark * 31 + n) % 1000003
+    return f"{len(nodes)} {mark}"
+
+
+def large(what, n, other):
+    """What tests/regions/large must say, worked out from its description."""
+    if what == "hold":
+        return "within\n"
+    if what == "deep":
+        return f"{marked(range(n + 1))} {n} sound\n{marked(range(2 * n, n, -1))} sound\n"
+    if what == "wide":
+        # The even places went behind the last, from the first on, and the odd ones before the first.
+        kids = [i + 1 for i in range(n) if i % 2][::-1] + [i + 1 for i in range(0, n, 2)]
+        return f"{marked([0, *kids])} {marked(kids[::-1])} sound\n0 1 0 sound\n"
+    slots = 16
+    while 2 * (n if what == "many" else other) > slots:
+        slots *= 2
+    if what == "come":
+        # Dropped slots fill the half as well, and the notes are then put in again: with a quarter of them or more live there must be twice as many.
+        slots *= 2 if 4 * other >= slots else 1
+        return f"{n - other} gone, {other} in use, {other} notes, {slots} slots, sound\n"
+    # How far all are behind their slots does not depend on the order in which they came.
+    full, steps = [False] * slots, 0
+    for e in range(1, n + 1):
+        at = (e * 11400714819323198485 & (1 << 64) - 1) * slots >> 64
+        while full[at]:
+            at, steps = (at + 1) % slots, steps + 1
+        full[at] = True
+    if steps > n:
+        raise SystemExit("FAIL the searches for notes take more than two steps each")
+    return f"0 wrong, {n} notes, {slots} slots, {steps} steps, sound\n"
 
 
 def build(engine, home):
@@ -163,6 +205,103 @@ def result(name, wrong):
     return "recorded" if name.startswith("region.reserve.") or name.startswith("region.peak.") and not JUDGED else "PASS"
 
 
+class Chain:
+    """The program of tests/chain in one form and on one engine, which runs scripts of calls."""
+
+    def __init__(self, tree, form, engine):
+        self.engine, self.home = engine, WORK / f"chain-{form}"
+        if not self.home.exists():
+            forms.program(WORK, f"chain-{form}", (tree / "tests/chain/main.lu").read_text().replace(FORMS["narrow"], FORMS[form]))
+        self.wrong = build(engine, self.home) if engine in ("native", "release") else ""
+
+    def asserted(self, trouble, want):
+        """A built program says where an `assert` stopped it, and not its words. They stand there in the source. Of an optimized build they are not asked:
+        where a small function was taken into its caller the place is that of the caller's statement (wolf-lang#1702). There a row holds that a trap stopped
+        the program, after just the answers that belong before it, and the three other engines show which."""
+        if self.engine == "release":
+            return str(want[-1]) if want and isinstance(want[-1], model.Trap) else "a trap"
+        place = re.match(r"wolf-trap: assert\n\s+at \./(\S+\.lu):(\d+):\d+\n", trouble)
+        if not place:
+            return ""
+        rest = "\n".join((self.home / place[1]).read_text().split("\n")[int(place[2]) - 1:])
+        words = re.match(r'(?:\s*if LOOKS \{)?\s*assert\([^"]*"([^"]*)"', rest)
+        return words[1] if words else f"no assert at {place[1]}:{place[2]}"
+
+    def answers(self, calls, want):
+        """What a script makes it say, each line an answer, and a Trap behind them if it ended so."""
+        (self.home / "script").write_text("\n".join(calls) + "\n")
+        if self.engine in ("native", "release"):
+            command = [self.home / f"{self.engine}.bin", "script"]
+        elif self.engine == "lupin":
+            command = [forms.LUPIN, "run", "main.lu", "script"]
+        else:
+            command = [forms.WOLF, "conform-run", "main.lu", "--json", "--checked", *("--argv-hex=" + x.encode().hex() for x in ("main", "script"))]
+        try:
+            got = subprocess.run(command, cwd=self.home, capture_output=True, timeout=SECONDS, env={**os.environ, "WOLF_STD": str(forms.WOLF.parent / "std")})
+        except subprocess.TimeoutExpired:
+            return [f"more than {SECONDS} s"]
+        said, trouble = got.stdout.decode(errors="replace"), got.stderr.decode(errors="replace")
+        ended, words = {0: "", 134: "trap"}.get(got.returncode, f"exit {got.returncode}"), None
+        if self.engine == "lupin" and "trap(" in trouble:
+            ended = "trap"
+            if "trap(assert)" in trouble:
+                # It writes the words of an `assert` behind what the program printed.
+                said, _, words = said.rstrip("\n").rpartition("\n")
+                said += "\n" if said else ""
+        if self.engine == "checked":
+            record = next((json.loads(x) for x in reversed(said.split("\n")) if x.startswith("{")), {})
+            verdict, words = record.get("verdict", "no record"), record.get("trap_message")
+            ended = "" if verdict == "exit(0)" else "trap" if verdict.startswith("trap(") else verdict
+            # The record has only the beginning of a long output, and a digest of all of it.
+            whole = "".join(f"{x}\n" for x in want if not isinstance(x, model.Trap))
+            said = whole if record.get("stdout_sha256") == hashlib.sha256(whole.encode()).hexdigest() else record.get("stdout_inline") or ""
+        lines = said.split("\n")[:-1]
+        if ended == "trap":
+            if self.engine in ("native", "release"):
+                words = self.asserted(trouble, want)
+            lines.append(model.Trap(words or ""))
+        elif ended:
+            lines.append(f"{ended} {trouble[-300:]}")
+        return lines
+
+
+def say(name, engine, wrong, bad):
+    """One line for a row, and whether it was right."""
+    print(f"{'FAIL' if wrong else 'PASS'} {name} {engine}" + (f": {wrong}" if wrong else ""), flush=True)
+    bad += [name] if wrong else []
+
+
+def of_the_rules(tree, names):
+    """Asks for every name in tests/rules.txt by its number. One that is not in the list is asked for by a call that there is not."""
+    numbers, calls, want = {(names.space[n], x): n for n, x in enumerate(names.text)}, [], []
+    for space, *listed in (x.split() for x in (tree / "tests/rules.txt").read_text().split("\n") if x and x[0] not in "#-"):
+        for x in listed:
+            calls.append(f"name_text {numbers[space, x]}" if (space, x) in numbers else f"the list has no {space} {x}")
+            want.append(f'{model.NUMBERS.index(space)} "{x}"')
+    return calls, want
+
+
+def chained(tree, form, engine, only, bad):
+    """Every row that is a script, in one form and on one engine; how many ran."""
+    names, rows = scripts.written(tree)
+    rows["name.fixed-all"] = ([f"name_text {n}" for n in range(len(names))],) * 2
+    rows["name.of-the-rules"] = of_the_rules(tree, names)
+    many = 20000 if engine == "release" else 2000 if engine == "native" else 60
+    mixed = [x for c in model.chains("thicket", many, names) for x in c]
+    rows["random.chains"] = (mixed, mixed)
+    wanted = {k: v for k, v in rows.items() if not only or k in only or f"{k}.{form}" in only}
+    if not wanted:
+        return 0
+    chain, ran = Chain(tree, form, engine), 0
+    for name, (calls, want) in wanted.items():
+        ran += 1
+        if calls is want:
+            want = model.answers(calls, names, scripts.IMPOSSIBLE[form])
+        got = [] if chain.wrong else chain.answers(calls, want)
+        say(f"{name}.{form}", engine, chain.wrong or ("" if scripts.same(got, want) else scripts.difference(got, want)), bad)
+    return ran
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--engine", action="append", choices=ENGINES)
@@ -171,7 +310,7 @@ def main():
     p.add_argument("--peaks", type=int, default=5)
     p.add_argument("--judge-peak", action="store_true")
     a = p.parse_args()
-    forms.stage(WORK, a.tree.resolve())
+    forms.stage(WORK, a.tree.resolve(), looks=True)
     table = {"region.document": ("document", "", [], "Literata 735\n"), "region.chapters": ("chapters", "", [], "Literata 34\n")}
     for form in FORMS:
         table[f"region.changed-from-inside.{form}"] = ("changed-from-inside", form, [], changed())
@@ -179,6 +318,11 @@ def main():
         if form != "tiny":
             table[f"region.reserve.{form}"] = ("reserve", form, [], "")
             table[f"region.peak.{form}"] = ("peak", form, [], "")
+        for name, size, what, n, other in (("walk.deep-1000000", 1000000, "deep", 1000000, 0), ("walk.wide-1000000", 1000000, "wide", 1000000, 0), ("note.many.rising", 100000, "many", 100000, 1),
+                                           ("note.many.falling", 100000, "many", 100000, -1), ("note.many.mixed", 100000, "many", 100000, 61803), ("note.come-and-go", 50000, "come", 1000000, 1000),
+                                           *((f"hold.{how}-{n}", n, "hold", n, k + 1) for k, how in enumerate(("guessed", "not-guessed", "notes")) for n in (1000, 200000))):
+            if size < scripts.IMPOSSIBLE[form]:
+                table[f"{name}.{form}"] = ("large", form, [what, str(n), str(other)], large(what, n, other))
     listed = forms.rows(a.tree)
     bad = [f"row {x} is {'not listed' if x in table else 'listed and missing'} in tests/rows.txt"
            for x in sorted((set(table) | {"region.two-widths", "source.skips"}) ^ set(listed))]
@@ -187,7 +331,7 @@ def main():
         print("FAIL", x)
     ran = 0
     for name, (program, form, args, want) in table.items():
-        if a.row and name not in a.row:
+        if a.row and name not in a.row and name.rpartition(".")[0] not in a.row:
             continue
         text = (a.tree / "tests/regions" / program / "main.lu").read_text()
         home = forms.program(WORK, name, text.replace(FORMS["narrow"], FORMS[form]) if form else text)
@@ -212,6 +356,9 @@ def main():
             bad += [name] if wrong else []
             print(": ".join(x for x in (f"{result(name, wrong)} {name} {engine}", more, wrong) if x), flush=True)
             lines.append(result(name, wrong) + " " + name)
+    for form in FORMS:
+        for engine in a.engine or ENGINES:
+            ran += chained(a.tree, form, engine, a.row, bad)
     only = sum(x.startswith("recorded ") for x in lines)
     print("RED" if bad or not ran else "GREEN", f"rows: {ran - only} runs judged, {only} recorded")
     return 1 if bad or not ran else 0

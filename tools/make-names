@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Make names/list.lu, the fixed list of names, out of the HTML standard.
+
+    python3 -I tools/make-names PAGE [--check]
+
+PAGE is the standard on one page at the commit below; the tool refuses any other. In the list are, each in its namespace: every element and every attribute
+of the standard's indices, event handlers too; the elements and attributes that it calls obsolete; the SVG and MathML names whose letters or namespace its
+parser adjusts; the other names that the rules of its parser look for; and, without a namespace, the name of an HTML document's type, the target of an
+instruction that names a style sheet, and the empty name. A name's number is its place in the list, and no name is there twice.
+
+With --check nothing is written, and the file must be what would be.
+"""
+import argparse
+import hashlib
+import html
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+COMMIT = "09c765153e099e156b66be085419cfd3e2afc6fa"
+PAGE = "ab487bbb1a6536a04ef01aa7eba19b5bc82aea1acc0285f64f88468fcdc565db"
+# Namespaces by their number, and what stands before the constants of their names. An attribute without a prefix is in no namespace.
+SPACES = ("NONE", "HTML", "SVG", "MATHML", "XLINK", "XML", "XMLNS")
+BEFORE = {"NONE": "AT_", "HTML": "", "SVG": "SVG_", "MATHML": "MATH_", "XLINK": "XLINK_", "XML": "XML_", "XMLNS": "XMLNS_"}
+# Named by the rules of the parser, 13.2.4.2, 13.2.6.4.7 and 13.2.6.5, and in none of the lists: `face` is an attribute of the obsolete `font`.
+NAMED = {"SVG": "svg desc title script foreignObject a".split(), "MATHML": "math mi mo mn ms mtext mglyph malignmark annotation-xml".split(), "NONE": ["encoding", "face"], "HTML": ["image"]}
+# Names of document types and targets of instructions, which are in no namespace, by their constants.
+ALONE = {"html": "DOCTYPE_HTML", "xml-stylesheet": "XML_STYLESHEET", "": "EMPTY"}
+DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
+
+
+def plain(x):
+    return html.unescape(re.sub(r"<[^>]+>", "", x)).strip()
+
+
+def codes(x):
+    return [plain(y) for y in re.findall(r"<code\b[^>]*>(.*?)</code>", x, re.S)]
+
+
+def after(page, mark, begin, end):
+    """The first piece from `begin` to `end` behind a mark that is there once."""
+    if page.count(mark) != 1:
+        raise SystemExit(f"FAIL {mark!r} is on the page {page.count(mark)} times")
+    at = page.index(begin, page.index(mark))
+    return page[at:page.index(end, at)]
+
+
+def first_cells(table):
+    return [x for row in re.split(r"<tr\b[^>]*>", table)[2:] for x in re.findall(r"^\s*<t[hd]\b[^>]*>(.*?)(?=<t[hd]\b)", row, re.S)]
+
+
+def listed(page):
+    found = {x: set() for x in SPACES}
+    for cell in first_cells(after(page, "<h3 id=elements-3 ", "<table", "</table>")):
+        if plain(cell).startswith(("MathML", "SVG", "autonomous")):
+            continue
+        found["HTML"] |= set(codes(cell))
+    for mark in ("<table id=attributes-1>", "<table id=ix-event-handlers>"):
+        for cell in first_cells(after(page, mark, "<table", "</table>")):
+            found["NONE"] |= set(codes(cell))
+    old = after(page, "<h3 id=non-conforming-features>", "<dl>", "<h3 ")
+    elements, rest = old.split("</dl>", 1)
+    found["HTML"] |= {codes(x)[0] for x in re.split(r"<dt\b[^>]*>", elements)[1:]}
+    for x in re.split(r"<dt\b[^>]*>", rest[rest.index("<dl>"):rest.index("</dl>")])[1:]:
+        found["NONE"] |= set(codes(x.split("<dd>")[0].split(" on ")[0]))
+    for cells in re.findall(r"<tr><td>(.*?)<td>(.*?)(?=<tr>|$)", after(page, "<dfn id=adjust-svg-attributes>", "<table", "</table>"), re.S):
+        found["NONE"] |= set(codes(cells[1]))
+    tags = after(page, "<code>altglyph</code>", "<td> <code>altGlyph", "</table>")
+    found["SVG"] |= {"altGlyph"} | {codes(x)[1] for x in tags.split("<tr>")[1:]}
+    found["NONE"] |= {"definitionURL"}
+    foreign = after(page, "<dfn id=adjust-foreign-attributes>", "<table", "</table>")
+    for row in foreign.split("<tr>")[2:]:
+        cells = [plain(x) for x in re.split(r"<td>", row)[1:]]
+        space = {"XLink namespace": "XLINK", "XML namespace": "XML", "XMLNS namespace": "XMLNS"}[cells[3]]
+        found[space].add(cells[2])
+    for space, names in NAMED.items():
+        found[space] |= set(names)
+    for space, names in found.items():
+        if space == "NONE" and names & set(ALONE):
+            raise SystemExit("FAIL an attribute has one of the three names that stand alone")
+        for x in names:
+            if not re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*", x):
+                raise SystemExit(f"FAIL {x!r} is no name that this tool knows how to write")
+    return {k: sorted(v) + (list(ALONE) if k == "NONE" else []) for k, v in found.items()}
+
+
+def quoted(page):
+    """Every text in quotes in the rules for building the tree that could be a name."""
+    rules = page[page.index("<h4 id=tree-construction>"):]
+    rules = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", rules[:rules.index("<h4 ", 4)])))
+    return set(re.findall(r'"([A-Za-z][A-Za-z0-9:-]*)"', rules))
+
+
+def made(found):
+    every = [(space, x) for space in SPACES for x in found[space]]
+    text, places = "".join(x for _, x in every), []
+    at = 0
+    for _, x in every:
+        places.append(at)
+        at += len(x)
+    places.append(at)
+    wide = lambda n: DIGITS[n >> 12] + DIGITS[n >> 6 & 63] + DIGITS[n & 63]  # noqa: E731
+    out = [f"//! The fixed list of names, made by tools/make-names from the HTML standard at commit {COMMIT[:12]}. Do not change it by hand.",
+           "", "/// How many names are in the list. Their numbers are those below it.", f"pub const COUNT: int = {len(every)}", "",
+           "/// Every name of the list, one behind the other.", f'pub const LIST: str = "{text}"', "",
+           "/// Where each name begins in `LIST`, and where the last one ends: three digits for each, to the base 64.", f'const PLACES: str = "{"".join(map(wide, places))}"']
+    for i, space in enumerate(SPACES):
+        out += ["", f"/// The namespace of {'names without one, as of most attributes' if space == 'NONE' else {'HTML': 'HTML', 'SVG': 'SVG', 'MATHML': 'MathML'}.get(space, space)}.", f"pub const IN_{space}: int = {i}"]
+    first = 0
+    for space in SPACES:
+        out += ["", f"const FIRST_{space}: int = {first}"] if first else []
+        first += len(found[space])
+    for n, (space, x) in enumerate(every):
+        what = {"NONE": "attribute", "HTML": "HTML element", "SVG": "SVG element", "MATHML": "MathML element"}.get(space, f"{space} attribute")
+        if space == "NONE" and x in ALONE:
+            out += ["", f"/// The {f'name `{x}`' if x else 'empty name'}, of a document type or an instruction.", f"pub const {ALONE[x]}: int = {n}"]
+            continue
+        out += ["", f"/// The {what} `{x}`.", f"pub const {BEFORE[space]}{re.sub(r'(?<=[a-z0-9])(?=[A-Z])', '_', x).replace('-', '_').upper()}: int = {n}"]
+    return "\n".join(out) + "\n"
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("page", type=Path)
+    p.add_argument("--check", action="store_true")
+    a = p.parse_args()
+    data = a.page.read_bytes()
+    if hashlib.sha256(data).hexdigest() != PAGE:
+        raise SystemExit("FAIL this is not the page at the pinned commit")
+    found = listed(data.decode())
+    text, file = made(found), ROOT / "names/list.lu"
+    print(", ".join(f"{k} {len(v)}" for k, v in found.items()))
+    constants = re.findall(r"(?m)^pub const (\w+)", text)
+    if len(constants) != len(set(constants)):
+        raise SystemExit(f"FAIL two names have one constant: {sorted({x for x in constants if constants.count(x) > 1})}")
+    first = (ROOT / "tests/rules.txt").read_text().split("\n\n")[1]
+    there = {y for x in first.split("\n") if x and x[0] != "#" for y in x.split()[1:]}
+    if there != quoted(data.decode()):
+        raise SystemExit(f"FAIL tests/rules.txt and the page differ in {sorted(there ^ quoted(data.decode()))}")
+    if a.check:
+        good = file.exists() and file.read_text() == text
+        print("GREEN names/list.lu" if good else "RED names/list.lu is not what would be made")
+        return 0 if good else 1
+    file.write_text(text)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

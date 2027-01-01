@@ -1,0 +1,154 @@
+//! Rare facts about nodes, and the table of slots that finds them: open addressing with the next slot as the next try. Full and deleted slots together are at
+//! most half of all, so each search ends at an empty one.
+
+use thicket.narrow.place
+
+// What a note says: how much room a text has where it lies.
+const TEXT_ROOM: int = 1
+
+// How much room an element's attributes have.
+const ATTRIBUTE_ROOM: int = 2
+
+// The content of a template.
+const CONTENT: int = 3
+
+// The identifiers of a document type.
+const IDENTIFIERS: int = 4
+
+// The target of an instruction.
+const TARGET: int = 5
+
+/// Where the search for a node's slot begins: the highest bits of a product.
+fn slot_of(d: Doc, n: int) -> int {
+    let mixed = n as u64 as wrapping[u64] * 11400714819323198485
+    (mixed >> (64 - d.power) as wrapping[u64]) as int
+}
+
+/// The slot that leads to a node's notes, or -1.
+fn slot_with(d: Doc, n: int) -> int {
+    if d.note_at.len == 0 then return -1
+    var at = slot_of(d, n)
+    loop {
+        let found = d.note_at[at]
+        if place.number(found) == 0 then return -1
+        if place.number(found) != place.IMPOSSIBLE && place.number(d.notes[place.number(found) - 1].node) == n then return at
+        at = if at + 1 == d.note_at.len then 0 else at + 1
+    }
+}
+
+/// Puts a note before the others of its node, or into a slot of its own: the first deleted one that the search passes, or the empty one at its end.
+fn put(mut d: Doc, i: int) {
+    let n = place.number(d.notes[i].node)
+    let old = slot_with(d, n)
+    if old >= 0 {
+        d.notes[i].next = d.note_at[old]
+        d.note_at[old] = place.of(i + 1)
+        return
+    }
+    var at = slot_of(d, n)
+    while place.number(d.note_at[at]) != 0 && place.number(d.note_at[at]) != place.IMPOSSIBLE {
+        at = if at + 1 == d.note_at.len then 0 else at + 1
+    }
+    if place.number(d.note_at[at]) == place.IMPOSSIBLE { d.deleted -= 1 }
+    d.full += 1
+    d.notes[i].next = place.of(0)
+    d.note_at[at] = place.of(i + 1)
+}
+
+/// Makes sure that one more slot can be filled. If that would be more than half of them, all notes in use are put in anew, into twice as many slots if at
+/// least a quarter was full, and otherwise into as many: then it was the deleted ones that took the room.
+fn make_room(mut d: Doc) {
+    let slots = d.note_at.len
+    if slots == 0 {
+        for _ in 0..16 { (mut d.note_at).push(place.of(0)) }
+        d.power = 4
+        return
+    }
+    if 2 * (d.full + d.deleted + 1) <= slots then return
+    if 4 * d.full >= slots {
+        for _ in 0..slots { (mut d.note_at).push(place.of(0)) }
+        d.power += 1
+    }
+    for at in 0..slots { d.note_at[at] = place.of(0) }
+    d.full = 0
+    d.deleted = 0
+    for i in 0..d.notes.len {
+        if place.number(d.notes[i].what) != 0 { put(mut d, i) }
+    }
+}
+
+/// Adds a note to a node that has none of that kind.
+pub(pkg) fn note_add(mut d: Doc, n: int, what: int, a: int, b: int, c: int, e: int) {
+    if d.bits[n] as int & HAS_NOTE == 0 { make_room(mut d) }
+    let note = Note {
+        node: place.of(n),
+        what: place.of(what),
+        a: place.of(a),
+        b: place.of(b),
+        c: place.of(c),
+        d: place.of(e),
+        next: place.of(0),
+    }
+    var i = d.free_note - 1
+    if i >= 0 {
+        d.free_note = place.number(d.notes[i].next)
+        d.notes[i] = note
+    } else {
+        i = d.notes.len
+        (mut d.notes).push(note)
+    }
+    put(mut d, i)
+    d.noted += 1
+    d.bits[n] = (d.bits[n] as int | HAS_NOTE) as u16
+}
+
+/// The number of a node's note of a kind, or -1.
+pub(pkg) fn note_of(d: Doc, n: int, what: int) -> int {
+    if d.bits[n] as int & HAS_NOTE == 0 then return -1
+    let at = slot_with(d, n)
+    if at < 0 then return -1
+    var i = place.number(d.note_at[at]) - 1
+    while i >= 0 && place.number(d.notes[i].what) != what { i = place.number(d.notes[i].next) - 1 }
+    i
+}
+
+/// One of the four numbers of a note.
+pub(pkg) fn note_field(d: Doc, i: int, field: int) -> int {
+    let note = d.notes[i]
+    place.number(
+        if field == 0 {
+            note.a
+        } else if field == 1 {
+            note.b
+        } else if field == 2 {
+            note.c
+        } else {
+            note.d
+        },
+    )
+}
+
+/// Drops a node's note of a kind; false if there is none.
+pub(pkg) fn note_drop(mut d: Doc, n: int, what: int) -> bool {
+    let i = note_of(d, n, what)
+    if i < 0 then return false
+    let at = slot_with(d, n)
+    let rest = d.notes[i].next
+    if place.number(d.note_at[at]) != i + 1 {
+        var x = place.number(d.note_at[at]) - 1
+        while place.number(d.notes[x].next) != i + 1 { x = place.number(d.notes[x].next) - 1 }
+        d.notes[x].next = rest
+    } else if place.number(rest) != 0 {
+        d.note_at[at] = rest
+    } else {
+        d.note_at[at] = place.of(place.IMPOSSIBLE)
+        d.full -= 1
+        d.deleted += 1
+        d.bits[n] = (d.bits[n] as int - HAS_NOTE) as u16
+    }
+    d.notes[i].what = place.of(0)
+    d.notes[i].next = place.of(d.free_note)
+    d.free_note = i + 1
+    d.noted -= 1
+    true
+}

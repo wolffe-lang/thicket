@@ -1,0 +1,365 @@
+//! Nodes and their links: making, hanging, reading, and the walk in document order.
+
+use thicket.names
+use thicket.wide.place
+
+fn is_node(d: Doc, n: int) -> bool { n >= 0 && n < d.up.len }
+
+/// Whether nodes of its kind have children.
+fn holds(d: Doc, n: int) -> bool {
+    let k = kind(d, n)
+    k == ELEMENT || k == DOCUMENT || k == FRAGMENT
+}
+
+fn has_text(d: Doc, n: int) -> bool {
+    let k = kind(d, n)
+    k == TEXT || k == COMMENT || k == INSTRUCTION
+}
+
+/// The kind of a node.
+pub fn kind(d: Doc, n: int) -> int { d.bits[n] as int & KIND }
+
+/// Its parent, or 0.
+pub fn up(d: Doc, n: int) -> int { place.number(d.up[n]) }
+
+/// Its first child, or 0.
+pub fn first(d: Doc, n: int) -> int { place.number(d.first[n]) }
+
+/// Its last child, or 0.
+pub fn last(d: Doc, n: int) -> int {
+    let head = first(d, n)
+    if head == 0 then 0 else place.number(d.prev[head])
+}
+
+/// Its next sibling, or 0.
+pub fn next(d: Doc, n: int) -> int { place.number(d.next[n]) }
+
+/// The sibling before it; 0 for a first child.
+pub fn prev(d: Doc, n: int) -> int {
+    let before = place.number(d.prev[n])
+    if next(d, before) == n then before else 0
+}
+
+/// The next node in document order inside of `top`, or 0 at the end.
+pub fn following(d: Doc, n: int, top: int) -> int {
+    let child = first(d, n)
+    if child != 0 then child else past(d, n, top)
+}
+
+/// The same, without going into `n`.
+pub fn past(d: Doc, n: int, top: int) -> int {
+    var x = n
+    while x != top {
+        let after = next(d, x)
+        if after != 0 then return after
+        x = up(d, x)
+    }
+    0
+}
+
+/// The name of an element or a document type, the target of an instruction, and -1 for a node that has none.
+pub fn name(d: Doc, n: int) -> int {
+    let k = kind(d, n)
+    if k == ELEMENT || k == DOCTYPE then return place.number(d.one[n])
+    if k == INSTRUCTION then return note_field(d, note_of(d, n, TARGET), 0)
+    -1
+}
+
+/// The name of a node that is an element, without a look at its kind.
+pub(pkg) fn element_name(d: Doc, n: int) -> int {
+    if LOOKS { assert(kind(d, n) == ELEMENT, "element_name: the node is no element") }
+    place.number(d.one[n])
+}
+
+/// Where the text of a text, a comment or an instruction begins.
+pub fn text_from(d: Doc, n: int) -> int {
+    assert(has_text(d, n), "text_from: the node has no text")
+    place.number(d.two[n])
+}
+
+/// Where it ends.
+pub fn text_to(d: Doc, n: int) -> int {
+    assert(has_text(d, n), "text_to: the node has no text")
+    place.number(d.two[n]) + place.number(d.one[n])
+}
+
+/// One byte of the document's text.
+pub fn byte_at(d: Doc, at: int) -> byte { d.text[at] }
+
+/// The fragment of a template, or 0.
+pub fn content(d: Doc, n: int) -> int {
+    let i = note_of(d, n, CONTENT)
+    if i < 0 then 0 else note_field(d, i, 0)
+}
+
+/// The template of a fragment, or 0.
+pub fn host(d: Doc, f: int) -> int { if kind(d, f) == FRAGMENT then place.number(d.one[f]) else 0 }
+
+/// Whether nothing is above a node, as is always so for a fragment. For node 0, and for one that was given back, it is false.
+pub fn is_loose(d: Doc, n: int) -> bool { d.bits[n] as int & LOOSE != 0 }
+
+/// An identifier of a document type, from two fields of its note: where it begins, which is the impossible place if it is absent, and its length.
+fn identifier(d: Doc, n: int, field: int) -> names.Span {
+    let absent = names.Span { fixed: false, from: -1, to: -1 }
+    let i = note_of(d, n, IDENTIFIERS)
+    if i < 0 then return absent
+    let from = note_field(d, i, field)
+    if from == place.IMPOSSIBLE then return absent
+    names.Span { fixed: false, from: from, to: from + note_field(d, i, field + 1) }
+}
+
+/// The public identifier of a document type; from -1 to -1 if it has none.
+pub fn public_id(d: Doc, n: int) -> names.Span {
+    assert(kind(d, n) == DOCTYPE, "public_id: the node is no document type")
+    identifier(d, n, 0)
+}
+
+/// Its system identifier, likewise.
+pub fn system_id(d: Doc, n: int) -> names.Span {
+    assert(kind(d, n) == DOCTYPE, "system_id: the node is no document type")
+    identifier(d, n, 2)
+}
+
+/// Where the text of a name is.
+pub fn name_text(d: Doc, name: int) -> names.Span {
+    names.Span { fixed: true, from: names.from_of(name), to: names.to_of(name) }
+}
+
+/// Makes a node that stands under none: seven stores.
+fn make(mut d: Doc, kind: int, one: int, two: int) -> int {
+    let n = d.up.len
+    let none = place.of(0)
+    (mut d.up).push(none)
+    (mut d.first).push(none)
+    (mut d.next).push(none)
+    (mut d.prev).push(none)
+    (mut d.one).push(place.of(one))
+    (mut d.two).push(place.of(two))
+    (mut d.bits).push((kind + LOOSE) as u16)
+    d.changes += 1
+    n
+}
+
+fn is_part(src: List[byte], from: int, to: int) -> bool { from >= 0 && from <= to && to <= src.len }
+
+/// Copies bytes behind the document's text, and says where they begin there.
+fn keep(mut d: Doc, src: List[byte], from: int, to: int) -> int {
+    let at = d.text.len
+    for i in from..to { (mut d.text).push(src[i]) }
+    at
+}
+
+fn is_name(name: int) -> bool { name >= 0 && name < names.COUNT }
+
+/// Makes an element.
+pub fn element(mut d: Doc, name: int) -> int {
+    assert(is_name(name), "element: there is no such name")
+    make(mut d, ELEMENT, name, 0)
+}
+
+/// Makes a text of some bytes of `src`.
+pub fn text(mut d: Doc, src: List[byte], from: int, to: int) -> int {
+    assert(is_part(src, from, to), "text: these places are not in the source")
+    let at = keep(mut d, src, from, to)
+    make(mut d, TEXT, to - from, at)
+}
+
+/// Makes a comment, likewise.
+pub fn comment(mut d: Doc, src: List[byte], from: int, to: int) -> int {
+    assert(is_part(src, from, to), "comment: these places are not in the source")
+    let at = keep(mut d, src, from, to)
+    make(mut d, COMMENT, to - from, at)
+}
+
+/// Makes a processing instruction with its target.
+pub fn instruction(mut d: Doc, name: int, src: List[byte], from: int, to: int) -> int {
+    assert(is_name(name), "instruction: there is no such name")
+    assert(is_part(src, from, to), "instruction: these places are not in the source")
+    let at = keep(mut d, src, from, to)
+    let n = make(mut d, INSTRUCTION, to - from, at)
+    note_add(mut d, n, TARGET, name, 0, 0, 0)
+    n
+}
+
+/// Makes a document type. Both places of an identifier that is absent are -1.
+pub fn doctype(
+    mut d: Doc,
+    name: int,
+    src: List[byte],
+    public_from: int,
+    public_to: int,
+    system_from: int,
+    system_to: int,
+) -> int {
+    assert(is_name(name), "doctype: there is no such name")
+    let no_public = public_from == -1 && public_to == -1
+    let no_system = system_from == -1 && system_to == -1
+    assert(
+        no_public || is_part(src, public_from, public_to),
+        "doctype: these places are not in the source",
+    )
+    assert(
+        no_system || is_part(src, system_from, system_to),
+        "doctype: these places are not in the source",
+    )
+    let n = make(mut d, DOCTYPE, name, 0)
+    if no_public && no_system then return n
+    let none = place.IMPOSSIBLE
+    let p = if no_public then none else keep(mut d, src, public_from, public_to)
+    let s = if no_system then none else keep(mut d, src, system_from, system_to)
+    note_add(mut d, n, IDENTIFIERS, p, public_to - public_from, s, system_to - system_from)
+    n
+}
+
+/// Makes a fragment.
+pub fn fragment(mut d: Doc) -> int { make(mut d, FRAGMENT, 0, 0) }
+
+/// Whether `n` is `from` or above it, where a fragment stands below its template. What is loose does not stand below node 0, though it says 0 as well.
+fn is_above(d: Doc, n: int, from: int) -> bool {
+    var x = from
+    while x != n {
+        if kind(d, x) == FRAGMENT {
+            x = host(d, x)
+            if x == 0 then return false
+        } else {
+            if x == 0 || is_loose(d, x) then return false
+            x = up(d, x)
+        }
+    }
+    true
+}
+
+/// Whether a loose node would stand below itself if it were hung under `top`. Only one with something below it can, and only for that is there a walk.
+fn circles(d: Doc, top: int, n: int) -> bool {
+    n == top || (first(d, n) != 0 || content(d, n) != 0) && is_above(d, n, top)
+}
+
+fn is_child(d: Doc, top: int, n: int) -> bool {
+    n > 0 && n < d.up.len && !is_loose(d, n) && up(d, n) == top
+}
+
+/// Links a loose node behind the last child of `top`, or before its child `before`.
+fn link(mut d: Doc, top: int, n: int, before: int) {
+    let here = place.of(n)
+    let head = first(d, top)
+    d.up[n] = place.of(top)
+    d.bits[n] = (d.bits[n] as int - LOOSE) as u16
+    d.changes += 1
+    if head == 0 {
+        d.first[top] = here
+        d.prev[n] = here
+        return
+    }
+    // Before the first child this is the last one, as it must be.
+    let right = if before == 0 then head else before
+    let left = d.prev[right]
+    d.prev[n] = left
+    d.prev[right] = here
+    d.next[n] = place.of(before)
+    if before == head { d.first[top] = here } else { d.next[place.number(left)] = here }
+}
+
+/// Hangs a loose node behind the last child of `top`.
+pub fn append(mut d: Doc, top: int, n: int) {
+    assert(is_node(d, top) && is_node(d, n), "append: there is no such node")
+    assert(holds(d, top), "append: this kind of node has no children")
+    assert(
+        is_loose(d, n) && kind(d, n) != FRAGMENT,
+        "append: the node is in a tree already, or is one that never can be",
+    )
+    assert(!circles(d, top, n), "append: the node would stand below itself")
+    link(mut d, top, n, 0)
+}
+
+/// Hangs it before a child of `top`.
+pub fn insert(mut d: Doc, top: int, n: int, before: int) {
+    assert(is_node(d, top) && is_node(d, n), "insert: there is no such node")
+    assert(holds(d, top), "insert: this kind of node has no children")
+    assert(
+        is_loose(d, n) && kind(d, n) != FRAGMENT,
+        "insert: the node is in a tree already, or is one that never can be",
+    )
+    assert(is_child(d, top, before), "insert: the node to stand before is no child")
+    assert(!circles(d, top, n), "insert: the node would stand below itself")
+    link(mut d, top, n, before)
+}
+
+/// As `append` if `before` is 0, and otherwise as `insert`, for a caller that knows that the node will not stand below itself.
+pub(pkg) fn hang(mut d: Doc, top: int, n: int, before: int) {
+    assert(is_node(d, top) && is_node(d, n), "hang: there is no such node")
+    assert(holds(d, top), "hang: this kind of node has no children")
+    assert(
+        is_loose(d, n) && kind(d, n) != FRAGMENT,
+        "hang: the node is in a tree already, or is one that never can be",
+    )
+    assert(before == 0 || is_child(d, top, before), "hang: the node to stand before is no child")
+    if LOOKS { assert(!circles(d, top, n), "hang: the node would stand below itself") }
+    link(mut d, top, n, before)
+}
+
+/// Takes a node out from under its parent, with all that is below it.
+pub fn take_out(mut d: Doc, n: int) {
+    assert(is_node(d, n) && n != 0 && !is_loose(d, n), "take_out: the node stands under none")
+    let top = up(d, n)
+    let head = first(d, top)
+    let left = d.prev[n]
+    let right = d.next[n]
+    if n == head { d.first[top] = right } else { d.next[place.number(left)] = right }
+    if place.number(right) != 0 {
+        d.prev[place.number(right)] = left
+    } else if n != head {
+        d.prev[head] = left
+    }
+    d.up[n] = place.of(0)
+    d.next[n] = place.of(0)
+    d.prev[n] = place.of(0)
+    d.bits[n] = (d.bits[n] as int + LOOSE) as u16
+    d.changes += 1
+}
+
+/// Moves all children of one node, in their order, behind those of another.
+pub fn move_children(mut d: Doc, from: int, to: int) {
+    assert(is_node(d, from) && is_node(d, to), "move_children: there is no such node")
+    assert(holds(d, from) && holds(d, to), "move_children: this kind of node has no children")
+    assert(from != to, "move_children: both are the same node")
+    let head = first(d, from)
+    if head == 0 then return
+    assert(!is_above(d, from, to), "move_children: a node would stand below itself")
+    var x = head
+    while x != 0 {
+        d.up[x] = place.of(to)
+        x = next(d, x)
+    }
+    let there = first(d, to)
+    if there == 0 {
+        d.first[to] = place.of(head)
+    } else {
+        let left = d.prev[there]
+        d.prev[there] = d.prev[head]
+        d.prev[head] = left
+        d.next[place.number(left)] = place.of(head)
+    }
+    d.first[from] = place.of(0)
+    d.changes += 1
+}
+
+/// Gives a template its content.
+pub fn set_content(mut d: Doc, n: int, f: int) {
+    assert(is_node(d, n) && is_node(d, f), "set_content: there is no such node")
+    assert(
+        kind(d, n) == ELEMENT && element_name(d, n) == names.TEMPLATE,
+        "set_content: the node is no template",
+    )
+    assert(
+        kind(d, f) == FRAGMENT && host(d, f) == 0,
+        "set_content: this is no fragment, or it has a template",
+    )
+    assert(content(d, n) == 0, "set_content: the template has its content")
+    assert(
+        first(d, f) == 0 || !is_above(d, f, n),
+        "set_content: the template would stand below itself",
+    )
+    d.one[f] = place.of(n)
+    note_add(mut d, n, CONTENT, f, 0, 0, 0)
+    d.changes += 1
+}

@@ -1,0 +1,22 @@
+# The names that the fixed list must have, for the row name.of-the-rules. They were read from the texts; tools/make-names, which has the page, compares the
+# first part with it. Each line is a namespace and names.
+
+# Every text in quotes in section 13.2.6 of the HTML standard that is made of letters, digits, `-` and `:` and begins with a letter.
+HTML a address applet area article aside b base basefont bgsound big blockquote body br button caption center code col colgroup dd details dialog dir div dl
+HTML dt em embed fieldset figcaption figure font footer form frame frameset h1 h2 h3 h4 h5 h6 head header hgroup hr html i iframe image img input keygen li
+HTML link listing main marquee menu meta nav nobr noembed noframes noscript object ol optgroup option output p param plaintext pre rb rp rt rtc ruby s
+HTML script search section select small source span strike strong style sub summary sup table tbody td template textarea tfoot th thead title tr track tt u ul
+HTML var wbr xmp
+SVG svg
+MATHML math mglyph malignmark
+NONE color encoding face hidden is size text type
+# These of them are no names, and not in the list.
+- A AB ABCD BC Content-Type HTML Keep Remove about:legacy-compat fake initial manual named ok outer sarcasm undefined x
+
+# What the lists of 13.2.4.2 and 13.2.4.3 name besides.
+MATHML mi mo mn ms mtext annotation-xml
+SVG foreignObject desc title
+
+# The attributes that act like a declaration of a style sheet, by sections 15.3 and 15.4.
+NONE align bgcolor border bordercolor cellpadding cellspacing clear color face frame height hspace leftmargin link marginheight marginwidth noshade nowrap
+NONE reversed rules size start text topmargin type valign value vspace width wrap
