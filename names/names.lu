@@ -17,7 +17,8 @@ fn place(i: int) -> int {
 }
 
 fn digit(i: int) -> int {
-    let b = PLACES.bytes()[i] as int
+    let places = PLACES
+    let b = places.bytes()[i] as int
     if b >= 97 then return b - 61
     if b == 95 then return 63
     if b >= 65 then return b - 55
