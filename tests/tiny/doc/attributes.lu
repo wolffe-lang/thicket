@@ -1,0 +1,58 @@
+//! The attributes of elements. Nothing of it works yet.
+
+/// Its first attribute, or -1.
+pub fn first_attribute(d: Doc, n: int) -> int { -7 }
+
+/// The one after an attribute, or -1 after the last.
+pub fn next_attribute(d: Doc, a: int) -> int { -1 }
+
+/// The name of an attribute.
+pub fn attribute_name(d: Doc, a: int) -> int { -7 }
+
+/// The number of its value.
+pub fn attribute_value(d: Doc, a: int) -> int { -7 }
+
+/// The value of a node under a name, or -1.
+pub fn attribute(d: Doc, n: int, name: int) -> int { -7 }
+
+/// Gives an element an attribute. If it has one of that name it keeps its value, and the answer is false.
+pub fn attribute_add(
+    mut d: Doc,
+    mut b: Builder,
+    n: int,
+    name: int,
+    src: List[byte],
+    from: int,
+    to: int,
+) -> bool {
+    d.mode = -7
+    b.known = -7
+    false
+}
+
+/// The same with the value of a number.
+pub(pkg) fn attribute_put(mut d: Doc, mut b: Builder, n: int, name: int, v: int) -> bool {
+    d.mode = -7
+    b.known = -7
+    false
+}
+
+/// Gives an element an attribute, or the one of that name another value.
+pub fn attribute_set(
+    mut d: Doc,
+    mut b: Builder,
+    n: int,
+    name: int,
+    src: List[byte],
+    from: int,
+    to: int,
+) {
+    d.mode = -7
+    b.known = -7
+}
+
+/// Takes an attribute away; false if there is none of that name.
+pub fn attribute_drop(mut d: Doc, n: int, name: int) -> bool {
+    d.mode = -7
+    false
+}

@@ -38,6 +38,9 @@ pub fn space_of(name: int) -> int {
     IN_XMLNS
 }
 
+/// The namespace with an address: one of the `IN_` numbers, or -1 for any other. An empty address is that of no namespace.
+pub fn namespace_of(src: List[byte], from: int, to: int) -> int { -7 }
+
 /// No idea of a document's size: its tables begin with next to no room, and grow.
 pub fn no_guess() -> Guess { Guess { nodes: 0, attributes: 0, values: 0, bytes: 0 } }
 

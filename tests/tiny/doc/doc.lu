@@ -60,6 +60,18 @@ struct Note {
     next: place.Place,
 }
 
+// An attribute of an element: its name, in which a mark says that it is the last one, and the number of its value.
+struct Attribute {
+    name: place.Place,
+    value: place.Place,
+}
+
+// A value: where its bytes are in the document's text.
+struct Value {
+    from: place.Place,
+    size: place.Place,
+}
+
 /// A document.
 pub struct Doc {
     // For each node: its parent, its first child, its next sibling, and the one before it, which for a first child is the last one.
@@ -73,6 +85,8 @@ pub struct Doc {
     pub(pkg) bits: List[u16],
     // All text, as UTF-8.
     pub(pkg) text: List[byte],
+    pub(pkg) attributes: List[Attribute],
+    pub(pkg) values: List[Value],
     pub(pkg) notes: List[Note],
     // The slots that lead to a node's first note: 0 in an empty one, the impossible place in a deleted one, else the note's number and 1.
     pub(pkg) note_at: List[place.Place],
@@ -97,6 +111,8 @@ pub fn doc(guess: names.Guess) -> Doc {
         two: List[place.Place](),
         bits: List[u16](),
         text: List[byte](),
+        attributes: List[Attribute](),
+        values: List[Value](),
         notes: List[Note](),
         note_at: List[place.Place](),
         mode: NO_QUIRKS,

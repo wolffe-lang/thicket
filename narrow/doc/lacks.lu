@@ -1,0 +1,14 @@
+//! What a document asked for and thicket does not do. Nothing of it works yet.
+
+use thicket.names
+
+/// Counts something that a node asked for, under a name or -1.
+pub fn lack(mut d: Doc, what: int, name: int, n: int) { d.mode = -7 }
+
+/// How many different ones there are.
+pub fn lacks(d: Doc) -> int { -7 }
+
+/// One of them, in the order in which each was first met.
+pub fn lack_at(d: Doc, i: int) -> names.Lack {
+    names.Lack { what: -7, name: -7, count: -7, node: -7 }
+}

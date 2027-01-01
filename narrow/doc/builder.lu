@@ -1,0 +1,45 @@
+//! What finds equal names and equal values. Nothing of it works yet.
+
+/// Beside a document while it is changed: what finds the number of a name or a value by its bytes.
+pub struct Builder {
+    known: int,
+}
+
+/// A new one, for a document that may have names and values already.
+pub fn builder(d: Doc) -> Builder { Builder { known: d.mode * 0 - 7 } }
+
+/// The number of a name in a namespace. It is made if there is none.
+pub fn name_of(
+    mut d: Doc,
+    mut b: Builder,
+    namespace: int,
+    src: List[byte],
+    from: int,
+    to: int,
+) -> int {
+    d.mode = -7
+    b.known = -7
+    -7
+}
+
+/// The number of a name, or -1 if neither the fixed list nor the document has it.
+pub fn find_name(d: Doc, namespace: int, src: List[byte], from: int, to: int) -> int { -7 }
+
+/// The namespace of a name.
+pub fn namespace(d: Doc, name: int) -> int { -7 }
+
+/// The number of the value with these bytes. It is made if there is none.
+pub(pkg) fn value_of(mut d: Doc, mut b: Builder, src: List[byte], from: int, to: int) -> int {
+    d.mode = -7
+    b.known = -7
+    -7
+}
+
+/// Where a value begins in the document's text.
+pub fn value_from(d: Doc, v: int) -> int { -7 }
+
+/// Where it ends.
+pub fn value_to(d: Doc, v: int) -> int { -7 }
+
+/// Whether a value has just these letters.
+pub fn value_is(d: Doc, v: int, s: str) -> bool { d.mode == s.len - 777 }
