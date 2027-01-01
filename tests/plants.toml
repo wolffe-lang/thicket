@@ -91,7 +91,7 @@ name = "the place of a small document does not know its parent"
 gate = "rows"
 file = "bench/narrow/columns/tables.lu"
 edits = [["pub fn up(d: Doc, n: int) -> int { place.number(d.up[n]) }", "pub fn up(d: Doc, n: int) -> int { place.number(d.up[n]) * 0 }"]]
-red = ["region.gives-back.narrow", "region.gives-back.tiny", "region.gives-back.wide"]
+red = ["region.gives-back.narrow", "region.gives-back.tiny", "region.gives-back.wide", "region.peak.narrow", "region.peak.wide"]
 
 [[plant]]
 name = "a row with one form skips lupin"
@@ -113,4 +113,18 @@ name = "the programs that are to be one unit are split"
 gate = "widths"
 file = "tools/check-widths"
 edits = [["whole = [\"--release\"], [\"--release\", \"--one-unit\"]", "whole = [\"--release\"], [\"--release\"]"]]
-red = ["(ii) walk", "(ii) both"]
+red = ["(ii) both was built by `wolf build --no-cache --deny-warnings --error-limit=0 --release main.lu"]
+
+[[plant]]
+name = "a document is made in the region around it, with none of its own"
+gate = "rows"
+file = "tests/regions/gives-back/main.lu"
+edits = [["region page {", "if count > 0 {"]]
+red = ["region.gives-back.narrow", "region.gives-back.tiny", "region.gives-back.wide"]
+
+[[plant]]
+name = "a document leaves one number in a list of the region around it"
+gate = "rows"
+file = "tests/regions/gives-back/main.lu"
+edits = [["        let before = region_bytes(outside)\n", "        var kept = List[int]()\n        let before = region_bytes(outside)\n"], ["                sum = document.walk(d) + document.count(d)\n", "                sum = document.walk(d) + document.count(d)\n                (mut kept).push(sum)\n"], ["        }\n    }\n    print(", "        }\n        if kept.len > count { sum = 0 }\n    }\n    print("]]
+red = ["region.gives-back.narrow", "region.gives-back.tiny", "region.gives-back.wide"]
