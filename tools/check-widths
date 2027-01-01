@@ -111,15 +111,15 @@ class Tree:
 
 
 def built(home, *how):
-    """Builds a program; answers it and how long that took."""
+    """Builds a program; answers it, how long that took, and the command that built it."""
     out = home / ("release.bin" if "--release" in how else "native.bin")
     begun = time.monotonic()
-    got = subprocess.run([forms.WOLF, "build", "--no-cache", "--deny-warnings", "--error-limit=0", *how, "main.lu", "-o", out.name],
-                         cwd=home, capture_output=True, text=True)
+    command = ["build", "--no-cache", "--deny-warnings", "--error-limit=0", *how, "main.lu", "-o", out.name]
+    got = subprocess.run([forms.WOLF, *command], cwd=home, capture_output=True, text=True)
     if got.returncode != 0:
         print(got.stdout + got.stderr)
         raise SystemExit(f"FAIL point 1: {home.name} {' '.join(how)} does not build")
-    return out, time.monotonic() - begun
+    return out, time.monotonic() - begun, " ".join(command)
 
 
 def told(out):
@@ -212,7 +212,7 @@ def show_answers(gate):
         for i, src in enumerate(sources):
             (home / str(i)).write_bytes(src)
         for engine, how in (("native", ()), ("release", ("--release",))):
-            binary, _ = built(home, *how)
+            binary, _, _ = built(home, *how)
             got = subprocess.run([binary, *map(str, range(len(sources)))], cwd=home, capture_output=True)
             if got.returncode != 0:
                 print(got.stderr.decode(errors="replace")[-800:])
@@ -248,10 +248,13 @@ def show_counts(gate, few, many):
         home = forms.program(place, "main", text)
         if name == "both" and PLANTED.exists():
             (home / "main.lu").write_text(PLANTED.read_text())
-        release, took = built(home, *how)
+        release, took, command = built(home, *how)
+        if ("--one-unit" in command.split()) != (part == "ii"):
+            gate(5, False, f"({part}) {name} was built by `wolf {command}`, which is not how ({part}) is built")
+            return record
         left, every = calls(release)
         where = f"({part}) {name}"
-        record[where] = {"bytes": release.stat().st_size, "seconds": round(took, 2), "calls": left}
+        record[where] = {"bytes": release.stat().st_size, "seconds": round(took, 2), "command": command, "calls": left}
         said = f"{where}: {len(left)} calls to functions of place.lu among {every} to functions of thicket, in {', '.join(sorted(set(left))) or 'no function'}"
         if every == 0:
             raise SystemExit(f"FAIL point 5: {where}: no call to a function of thicket was found, so nothing was read")
@@ -259,7 +262,7 @@ def show_counts(gate, few, many):
             gate(5, not left, said)
         else:
             print("RECORD", said)
-        print(f"RECORD {where}: the program has {release.stat().st_size} bytes and took {took:.1f} s to build", flush=True)
+        print(f"RECORD {where}: the program has {release.stat().st_size} bytes and took {took:.1f} s to build by `wolf {command}`", flush=True)
         for what in ("build", "inside", "walk"):
             for form in ("narrow", "wide") if name == "both" else ("narrow",):
                 try:
