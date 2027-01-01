@@ -221,7 +221,9 @@ class Chain:
             return ""
         rest = "\n".join((self.home / place[1]).read_text().split("\n")[int(place[2]) - 1:])
         words = re.match(r'(?:\s*if LOOKS \{)?\s*assert\([^"]*"([^"]*)"', rest)
-        return words[1] if words else f"no assert at {place[1]}:{place[2]}"
+        # An optimized build names the line of the call, if it took the whole function into its caller.
+        call = re.match(r"[^\n]*?\bdocument\.(\w+)\(", rest)
+        return words[1] if words else f"{call[1]}: called at {place[1]}:{place[2]}" if call else f"no assert at {place[1]}:{place[2]}"
 
     def answers(self, calls, want):
         """What a script makes it say, each line an answer, and a Trap behind them if it ended so."""
