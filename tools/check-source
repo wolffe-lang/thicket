@@ -21,6 +21,7 @@
     - The row `source.skips`: of the rows that are for lupin, those that skip it are exactly those whose program holds, itself or through what it imports,
       two modules of one last name; each names E0306 and wolf-interp#485. With a lupin that carries the mend there are none. With --log the lines of a run
       are held to the same, in both directions.
+    - names/list.lu has the names and constants of tests/fixed-names.txt, and no others.
     - Every file is formatted as `wolf fmt` would.
 """
 import argparse
@@ -32,6 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import forms  # noqa: E402
+import model  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 SAME = {
@@ -65,11 +67,28 @@ def asks(code):
     """Whether a line of a doubled module finds out which form it is."""
     if re.search(rf"\bconst\s+{WHICH}\b", code, re.I) or re.search(rf"\b(?:is_(?:narrow|wide|tiny)|which_form|form)\s*:", code) or re.search(r"\b(?:narrow|wide|tiny)\s*:\s*bool\b", code):
         return True
-    for piece in re.split(r"&&|\|\||(?<![=!<>])=(?!=)|[(){}\[\],;:]|->|\b(?:if|then|else|return|while|let|var|const|assert)\b", code):
-        if not re.search(r"\b(?:IMPOSSIBLE|LAST)\b", piece) or not re.search(r"[-+*/%&|^<>=]", piece):
-            continue
-        words = re.sub(r"\b(?:\w+\.)?[A-Z][A-Z0-9_]*\b|\b\d[\w]*\b|\bas\s+\w+\b", " ", piece)
-        if not re.search(r"[A-Za-z_]", words):
+    # From the innermost brackets on: what a call or a list answers is a value, unless it was asked with constants alone.
+    code = re.sub(r"[{}]", ";", code)
+    while m := re.search(r"([\w.]*)\s*[(\[]([^()\[\]]*)[)\]]", code):
+        if compared(m[2]):
+            return True
+        kept = m[1] if m[1] in WORDS else ""
+        code = f"{code[:m.start()]}{kept} {'value' if loose(m[2]) else 'IMPOSSIBLE' if re.search('IMPOSSIBLE|LAST', m[2]) else '0'} {code[m.end():]}"
+    return compared(code)
+
+
+WORDS = ("if", "then", "else", "return", "while", "let", "var", "const", "assert")
+
+
+def loose(piece):
+    """Whether there is more in a piece than numbers and constants."""
+    return re.search(r"[A-Za-z_]", re.sub(r"\b(?:\w+\.)?[A-Z][A-Z0-9_]*\b|\b\d[\w]*\b|\bas\s+\w+\b", " ", piece))
+
+
+def compared(code):
+    """Whether the largest place or the bit "last" stands against constants alone, in a line or a part of one."""
+    for piece in re.split(rf"&&|\|\||(?<![=!<>])=(?!=)|[(){{}}\[\],;:]|->|\b(?:{'|'.join(WORDS)})\b", code):
+        if re.search(r"\b(?:IMPOSSIBLE|LAST)\b", piece) and re.search(r"[-+*/%&|^<>=]", piece) and not loose(piece):
             return True
     return False
 
@@ -161,6 +180,21 @@ def skipped(tree, logs):
     return bad
 
 
+# The list of names that was agreed on before the tool was written, made by another program from the same page: in each line a namespace, a name, its constant.
+FIXED = "3839fc8a8192038355e2c085a104d99c36a6e6ba7294ec4de456fda4e567d521"
+
+
+def fixed(tree):
+    """What names/list.lu and tests/fixed-names.txt do not agree on. Numbers are the tool's own."""
+    data = (tree / "tests/fixed-names.txt").read_bytes()
+    if hashlib.sha256(data).hexdigest() != FIXED:
+        return ["tests/fixed-names.txt is not the list that was agreed on"]
+    names = model.Names((tree / "names/list.lu").read_text())
+    ours = {(names.space[n], names.text[n], constant) for constant, n in names.by_constant.items()}
+    agreed = {tuple(x.split("\t")) for x in data.decode().split("\n") if x}
+    return [f"names/list.lu {'lacks' if x in agreed else 'has'} {' '.join(x)}{'' if x in agreed else ', which was not agreed on'}" for x in sorted(ours ^ agreed)]
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--tree", type=Path, default=ROOT)
@@ -186,6 +220,7 @@ def main():
     promised = [x for x in (tree / "tests/public.txt").read_text().split("\n") if x and x[0] != "#"]
     for x in sorted(set(names) ^ set(promised)):
         bad.append(f"{x} is {'not listed' if x in names else 'listed and missing'} in tests/public.txt")
+    bad += fixed(tree)
     bad += skipped(tree, p.parse_args().log)
     inside = "".join((tree / f"tests/{x}/main.lu").read_text() for x in ("regions/changed-from-inside", "chain"))
     for f in [tree / "bench/narrow/columns/tables.lu", *sorted((tree / "narrow/doc").glob("*.lu"))]:
