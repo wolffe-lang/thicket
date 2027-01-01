@@ -14,6 +14,7 @@
     - A document's lists are made once, in `doc`, and never replaced, and no function value takes a document.
     - thicket's own modules reach no file, process, clock or network, and contain no `unsafe`, `extern` or `import c`.
     - The modules of the package name each other in full (`use thicket.names`).
+    - tests/regions/changed-from-inside makes every call that changes a document.
     - The public names are exactly those tests/public.txt lists.
     - No doubled module but `place` finds out which form it is: none has a constant, a field or a parameter that says so, and none sets `IMPOSSIBLE` or `LAST`
       against numbers written out or constants alone. Against a value of the document both are allowed.
@@ -183,6 +184,11 @@ def main():
     for x in sorted(set(names) ^ set(promised)):
         bad.append(f"{x} is {'not listed' if x in names else 'listed and missing'} in tests/public.txt")
     bad += skipped(tree, p.parse_args().log)
+    inside = (tree / "tests/regions/changed-from-inside/main.lu").read_text()
+    for f in [tree / "bench/narrow/columns/tables.lu", *sorted((tree / "narrow/doc").glob("*.lu"))]:
+        for name in re.findall(r"(?m)^pub(?:\(pkg\))? fn (\w+)\(mut d: Doc\b", f.read_text()):
+            if not re.search(rf"\bdocument\.{name}\(", inside):
+                bad.append(f"region.changed-from-inside does not call {name}, which changes a document")
     if len(own) < 4:
         bad.append(f"only {len(own)} source files were found")
     got = subprocess.run([forms.WOLF, "fmt", "--check", *files], cwd=tree, capture_output=True, text=True)

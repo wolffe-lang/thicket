@@ -13,7 +13,7 @@ name = "a doubled module uses the other form"
 gate = "source"
 file = "bench/narrow/columns/work.lu"
 edits = [["/// How many nodes `build` makes in one turn.", "use thicket.wide.place\n\n/// How many nodes `build` makes in one turn."]]
-red = ["a doubled module may not use thicket.wide.place", "source.skips: region.gives-back.narrow holds two", "source.skips: region.gives-back.tiny holds two", "source.skips: region.gives-back.wide holds two"]
+red = ["a doubled module may not use thicket.wide.place", "source.skips: region.changed-from-inside.narrow holds two", "source.skips: region.changed-from-inside.tiny holds two", "source.skips: region.changed-from-inside.wide holds two", "source.skips: region.gives-back.narrow holds two", "source.skips: region.gives-back.tiny holds two", "source.skips: region.gives-back.wide holds two"]
 
 [[plant]]
 name = "a doubled module names its form in its code"
@@ -91,7 +91,7 @@ name = "the place of a small document does not know its parent"
 gate = "rows"
 file = "bench/narrow/columns/tables.lu"
 edits = [["pub fn up(d: Doc, n: int) -> int { place.number(d.up[n]) }", "pub fn up(d: Doc, n: int) -> int { place.number(d.up[n]) * 0 }"]]
-red = ["region.gives-back.narrow", "region.gives-back.tiny", "region.gives-back.wide", "region.peak.narrow", "region.peak.wide"]
+red = ["region.changed-from-inside.narrow", "region.changed-from-inside.tiny", "region.changed-from-inside.wide", "region.gives-back.narrow", "region.gives-back.tiny", "region.gives-back.wide", "region.peak.narrow", "region.peak.wide"]
 
 [[plant]]
 name = "a row with one form skips lupin"
@@ -150,3 +150,17 @@ gate = "rows"
 file = "tests/regions/gives-back/main.lu"
 edits = [["        let before = region_bytes(outside)\n", "        var kept = List[int]()\n        let before = region_bytes(outside)\n"], ["                sum = document.walk(d) + document.count(d)\n", "                sum = document.walk(d) + document.count(d)\n                (mut kept).push(sum)\n"], ["        }\n    }\n    print(", "        }\n        if kept.len > count { sum = 0 }\n    }\n    print("]]
 red = ["region.gives-back.narrow", "region.gives-back.tiny", "region.gives-back.wide"]
+
+[[plant]]
+name = "a call that changes a document is not tried from inside"
+gate = "source"
+file = "tests/regions/changed-from-inside/main.lu"
+edits = [["                t = document.text(mut d, src, 0, src.len)\n", "                t = document.element(mut d, src.len)\n"]]
+red = ["region.changed-from-inside does not call text"]
+
+[[plant]]
+name = "a new last child is not linked from the one before it"
+gate = "rows"
+file = "bench/narrow/columns/tables.lu"
+edits = [["        d.next[last] = place.of(n)\n", ""]]
+red = ["region.changed-from-inside.narrow", "region.changed-from-inside.tiny", "region.changed-from-inside.wide", "region.gives-back.narrow", "region.gives-back.tiny", "region.gives-back.wide", "region.peak.narrow", "region.peak.wide"]

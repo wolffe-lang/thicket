@@ -46,6 +46,26 @@ def chapter(nodes):
     return 1 + 2 + blocks * block + 9 * (nodes - 3 - 25 * blocks) + nodes
 
 
+def changed():
+    """What tests/regions/changed-from-inside must say, worked out from its description: 300 elements, each below the one half as far along, and in each a text
+    before the elements that came later."""
+    rounds, total, out = 300, 0, []
+    below = {i: [] for i in range(rounds)}
+    for i in range(1, rounds):
+        below[(i - 1) // 2].append(i)
+    todo = [(0, 0)]
+    while todo:
+        i, deep = todo.pop()
+        text = f"text {i}"
+        total += 65 + i % 26 + len(text)
+        out.append("  " * deep + f"<{chr(65 + i % 26)}>\n" + "  " * (deep + 1) + f'"{text}"\n')
+        todo += [(x, deep + 1) for x in reversed(below[i])]
+    dump, mark = "".join(out).encode(), 0
+    for b in dump:
+        mark = (mark * 31 + b) % 1000003
+    return f"{total} {2 * rounds + 1} {len(dump)} {mark}\n"
+
+
 def build(engine, home):
     """What the compiler said, if it did not build a program."""
     how = ["--release"] if engine == "release" else []
@@ -119,6 +139,7 @@ def main():
     forms.stage(WORK, a.tree.resolve())
     table = {"region.document": ("document", "", [], "Literata 735\n"), "region.chapters": ("chapters", "", [], "Literata 34\n")}
     for form in FORMS:
+        table[f"region.changed-from-inside.{form}"] = ("changed-from-inside", form, [], changed())
         table[f"region.gives-back.{form}"] = ("gives-back", form, ["50", "100"], f"{chapter(100)} 0 0\n")
         if form != "tiny":
             table[f"region.peak.{form}"] = ("peak", form, [], "")
