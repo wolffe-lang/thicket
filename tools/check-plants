@@ -5,9 +5,10 @@
 
 The fault goes into a copy of the tree, and wide/ and tests/tiny/ are made anew from it unless the fault is in them. `source` runs tools/check-source on
 the copy, which must fail with a line that holds the words in `red`; `rows` runs the release build of every row, and exactly the rows in `red` must
-fail; `widths` runs the counts of tools/check-widths, the copy's own, and only on Linux on x86-64, where they are judged: each FAIL line must hold one of the
-words in `red`, and each of those must be in one. A plant with `program` is a program with both forms that takes the place of the right one, but not in
-the control. The run starts with the unchanged copy, which must be green, so that a gate that is red for another reason can't pass for a caught fault. With
+fail; `widths` runs the counts of tools/check-widths, only on Linux on x86-64, where they are judged, unless the plant is for
+`anywhere`: each FAIL line must hold one of the
+words in `red`, and each of those must be in one. A plant with `goes-to` leaves its file as it is and puts the
+spoiled one there. The tools that judge are the copy's own, so that they can be spoiled too. The run starts with the unchanged copy, which must be green, so that a gate that is red for another reason can't pass for a caught fault. With
 --part 1/2, 2/2 the faults are shared out over two runs, and over more in the same way.
 """
 import argparse
@@ -29,12 +30,13 @@ COPY = ROOT / ".work" / "plants" / "tree"
 def fresh():
     shutil.rmtree(COPY, ignore_errors=True)
     shutil.copytree(ROOT, COPY, ignore=shutil.ignore_patterns(".git", ".work", ".wolf-bin", ".lu-cache", "__pycache__"))
+    (COPY / ".wolf-bin").symlink_to(ROOT / ".wolf-bin")
 
 
 def spoil(plant):
-    if "program" in plant:
-        shutil.copy(ROOT / plant["file"], COPY / plant["program"])
-    path = COPY / plant.get("program", plant["file"])
+    if "goes-to" in plant:
+        shutil.copy(ROOT / plant["file"], COPY / plant["goes-to"])
+    path = COPY / plant.get("goes-to", plant["file"])
     text = path.read_text()
     for old, new in plant["edits"]:
         if text.count(old) != 1:
@@ -47,12 +49,8 @@ def spoil(plant):
 
 
 def gate(kind):
-    if kind == "widths":
-        (COPY / ".wolf-bin").symlink_to(ROOT / ".wolf-bin")
-        got = subprocess.run([sys.executable, "-I", COPY / "tools/check-widths", "--part", "counts", "--nodes", "20000", "120000"], cwd=COPY, capture_output=True, text=True)
-        return got.returncode, got.stdout + got.stderr
-    args = {"source": ["tools/check-source"], "rows": ["tools/check-rows", "--engine", "release"]}[kind]
-    got = subprocess.run([sys.executable, "-I", *args, "--tree", COPY], cwd=ROOT, capture_output=True, text=True)
+    args = {"source": ["check-source"], "rows": ["check-rows", "--engine", "release"], "widths": ["check-widths", "--part", "counts", "--nodes", "20000", "120000"]}[kind]
+    got = subprocess.run([sys.executable, "-I", COPY / "tools" / args[0], *args[1:]], cwd=COPY, capture_output=True, text=True)
     return got.returncode, got.stdout + got.stderr
 
 
@@ -67,9 +65,9 @@ def main():
               if (not a.only or a.only in x["name"]) and (not a.gate or a.gate == x["gate"])][part - 1::parts]
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
         for x in plants:
-            if x["gate"] == "widths":
+            if x["gate"] == "widths" and not x.get("anywhere"):
                 print(f"SKIP {x['name']}: instructions are judged on Linux on x86-64 alone. This is no pass")
-        plants = [x for x in plants if x["gate"] != "widths"]
+        plants = [x for x in plants if x["gate"] != "widths" or x.get("anywhere")]
     fresh()
     for kind in sorted({x["gate"] for x in plants}):
         code, out = gate(kind)

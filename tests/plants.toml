@@ -13,7 +13,7 @@ name = "a doubled module uses the other form"
 gate = "source"
 file = "bench/narrow/columns/work.lu"
 edits = [["/// How many nodes `build` makes in one turn.", "use thicket.wide.place\n\n/// How many nodes `build` makes in one turn."]]
-red = ["a doubled module may not use thicket.wide.place"]
+red = ["a doubled module may not use thicket.wide.place", "source.skips: region.gives-back.narrow holds two", "source.skips: region.gives-back.tiny holds two", "source.skips: region.gives-back.wide holds two"]
 
 [[plant]]
 name = "a doubled module names its form in its code"
@@ -98,22 +98,44 @@ name = "a row with one form skips lupin"
 gate = "source"
 file = "tests/skips.txt"
 edits = [["region.two-widths E0306", "region.document E0306, for no reason, wolf-interp#485\nregion.two-widths E0306"]]
-red = ["source.skips: region.document holds one form and skips lupin"]
+red = ["source.skips: region.document skips lupin and nothing keeps it"]
 
 [[plant]]
-name = "with both forms in the program the walk asks at each node which is in use"
+name = "the pinned lupin carries the mend and a row still skips"
+gate = "source"
+file = "wolf-toolchain.toml"
+edits = [["carries_485 = false", "carries_485 = true"]]
+red = ["source.skips: region.two-widths skips lupin and nothing keeps it"]
+
+[[plant]]
+name = "a doubled module finds out which form it is"
+gate = "source"
+file = "bench/narrow/columns/work.lu"
+edits = [["/// How many nodes `build` makes in one turn.", "const LARGE: bool = place.IMPOSSIBLE > 4294967295\n\n/// How many nodes `build` makes in one turn."]]
+red = ["work.lu:3: a doubled module finds out which form it is", "work.lu:3: the largest place"]
+
+[[plant]]
+name = "the ordinary walk asks at each node which form is in use, where both are in the program"
 gate = "widths"
-file = "bench/both/main.lu"
-program = "tests/widths/planted.lu"
-edits = [["fn in_narrow(", "fn asking(d: narrow.Doc) -> int {\n    var sum: int = 0\n    var n: int = 0\n    loop {\n        let form = env_args()[0]\n        if form == \"wide\" then return 0\n        sum += narrow.one(d, n)\n        n = narrow.following(d, n, 0)\n        if n == 0 then return sum\n    }\n}\n\nfn in_narrow("], ["else narrow.walk(d) }", "else asking(d) }"]]
+file = "bench/narrow/columns/work.lu"
+goes-to = "tests/widths/planted.lu"
+edits = [["        sum += one(d, n)\n", "        if env_args()[0] == \"wide\" then return 0\n        sum += one(d, n)\n"]]
 red = ["(i) walk", "(ii) walk"]
 
 [[plant]]
 name = "the programs that are to be one unit are split"
 gate = "widths"
+anywhere = true
 file = "tools/check-widths"
 edits = [["whole = [\"--release\"], [\"--release\", \"--one-unit\"]", "whole = [\"--release\"], [\"--release\"]"]]
-red = ["(ii) both was built by `wolf build --no-cache --deny-warnings --error-limit=0 --release main.lu"]
+red = ["(ii) both was built without --one-unit"]
+
+[[plant]]
+name = "the row without a bar says that it passes"
+gate = "rows"
+file = "tools/check-rows"
+edits = [["return \"recorded\" if", "return \"PASS\" if"]]
+red = ["region.peak.narrow", "region.peak.wide"]
 
 [[plant]]
 name = "a document is made in the region around it, with none of its own"
