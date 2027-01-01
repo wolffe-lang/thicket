@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Compare two layouts of a document's nodes: six lists, one for each fact (`columns`), and one list of records of six places (`records`).
 
-    python3 -I tools/compare-layouts [--nodes N] [--times ROUNDS] [--json FILE]
+    python3 -I tools/compare-layouts [--nodes N] [--times ROUNDS] [--split] [--json FILE]
 
 Both are in bench/narrow, and both run the same work, in the narrow and in the wide form, on a document of a million nodes: building it, a walk over it in
 document order, and for each node the search for an ancestor of a given name, as a selector's. On Linux, where valgrind is, it says the instructions, and
 the reads and writes that a modelled cache of the first level and of the last did not have; on macOS the instructions. With --times it also says the
 processor's time, the middle one of so many rounds: only a quiet machine answers that.
 
-The programs are built as one unit each, so that no call is left standing only because of how the compiler split the program.
+The programs are built as one unit each, so that no call is left standing only because of how the compiler split the program. With --split they are
+built as `wolf build --release` does it, for the record: then the rule decides nothing.
 
 The rule was set before anything was measured: the layout that is faster at the ancestors wins, if its walk is at most a tenth slower.
 """
@@ -66,6 +67,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--nodes", type=int, default=1000000)
     p.add_argument("--times", type=int, default=0)
+    p.add_argument("--split", action="store_true")
     p.add_argument("--json", type=Path)
     a = p.parse_args()
     if sys.platform != "darwin" and not shutil.which("valgrind"):
@@ -76,7 +78,7 @@ def main():
     for layout in LAYOUTS:
         for width in WIDTHS:
             home = homes[layout, width] = forms.program(WORK, f"{layout}-{width}", text.replace("use thicket.narrow.columns as", f"use thicket.{width}.{layout} as"))
-            got = subprocess.run([forms.WOLF, "build", "--release", "--one-unit", "--deny-warnings", "--error-limit=0", "main.lu", "-o", "main.bin"], cwd=home, capture_output=True, text=True)
+            got = subprocess.run([forms.WOLF, "build", "--release", *([] if a.split else ["--one-unit"]), "--deny-warnings", "--error-limit=0", "main.lu", "-o", "main.bin"], cwd=home, capture_output=True, text=True)
             if got.returncode != 0:
                 raise SystemExit(f"FAIL {layout} {width} does not build: {got.stdout + got.stderr}")
     for (layout, width), home in homes.items():
@@ -107,7 +109,7 @@ def main():
             fast = min(LAYOUTS, key=below.get)
             slow = next(x for x in LAYOUTS if x != fast)
             ratio = walk[fast] / walk[slow] if walk[slow] else 1.0
-            print(f"RULE {width} by {kind}: {fast} is ahead at the ancestors, {below[fast]:.4f} to {below[slow]:.4f}, and its walk takes {ratio:.3f} times the other's: "
+            print(f"{'RECORD split' if a.split else 'RULE'} {width} by {kind}: {fast} is ahead at the ancestors, {below[fast]:.4f} to {below[slow]:.4f}, and its walk takes {ratio:.3f} times the other's: "
                   + (f"{fast} wins" if ratio <= 1.1 else f"{slow} stays"))
     if a.json:
         a.json.write_text(json.dumps(found, indent=1) + "\n")
