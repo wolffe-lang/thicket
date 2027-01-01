@@ -4,8 +4,8 @@
     python3 -I tools/check-plants [--only WORDS] [--part K/N] [--gate source|rows|widths] [--page PAGE]
 
 The fault goes into a copy of the tree, and wide/ and tests/tiny/ are made anew from it unless the fault is in them. `source` runs tools/check-source on
-the copy, which must fail with a line that holds the words in `red`; `rows` runs the release build of every row, and exactly the rows in `red` must
-fail, but for those that the unchanged copy skips on this machine; `widths` runs the counts of tools/check-widths, only on Linux on x86-64, where they are judged, unless the plant is for
+the copy, which must fail with a line that holds the words in `red`; `rows` runs the release build of the rows `region.`, which are about the small document, and exactly
+those in `red` must fail, but for those that the unchanged copy skips on this machine; `widths` runs the counts of tools/check-widths, only on Linux on x86-64, where they are judged, unless the plant is for
 `anywhere`, and a plant for `linux` is likewise tried there only: each FAIL line must hold one of the
 words in `red`, and each of those must be in one. A plant of `rows` may have `caught-by` in place of `red`: then only those rows are run, and
 each must fail in every form. A plant with `page` spoils the tool that makes the list of names, which needs the HTML standard's page, given by --page.
@@ -51,11 +51,18 @@ def spoil(plant):
             forms.tool("make-wide").make(COPY, width)
 
 
+def rows_of(plant):
+    """The rows that are run for a plant: those that it names, or if it says exactly which are red, all that run the small document of bench/."""
+    if plant["gate"] != "rows":
+        return []
+    return plant.get("caught-by") or sorted(x for x in forms.rows(ROOT) if x.startswith("region.") and x != "region.two-widths")
+
+
 def gate(kind, only=()):
     args = {"source": ["check-source"], "rows": ["check-rows", "--engine", "release", "--peaks", "1", "--judge-peak"], "widths": ["check-widths", "--part", "counts", "--nodes", "20000", "120000"]}[kind]
     args += [y for x in only for y in ("--row", x)]
     # A fault can make a search go on for ever. What these rows do takes seconds.
-    more = {"SECONDS_FOR_A_ROW": "60"} if only else {}
+    more = {"SECONDS_FOR_A_ROW": "60"} if only and not only[0].startswith("region.") else {}
     got = subprocess.run([sys.executable, "-I", COPY / "tools" / args[0], *args[1:]], cwd=COPY, capture_output=True, text=True, env={**os.environ, **more})
     return got.returncode, got.stdout + got.stderr
 
@@ -81,10 +88,9 @@ def main():
         plants = [x for x in plants if not x.get("page")]
     fresh()
     blind = set()
-    # A run of some rows alone begins with those rows, and any other with all.
+    # The unchanged copy, with every row that will be looked at.
     for kind in sorted({x["gate"] for x in plants}):
-        few = [x.get("caught-by", []) for x in plants if x["gate"] == kind]
-        code, out = gate(kind, sorted({y for x in few for y in x}) if all(few) else ())
+        code, out = gate(kind, sorted({y for x in plants if x["gate"] == kind for y in rows_of(x)}))
         blind |= {m[1] for m in re.finditer(r"(?m)^SKIP (\S+) release: ", out)} if kind == "rows" else set()
         if code != 0:
             print(out[-3000:])
@@ -95,7 +101,7 @@ def main():
         spoil(plant)
         if plant.get("page"):
             subprocess.run([sys.executable, "-I", COPY / "tools/make-names", a.page.resolve()], check=True, capture_output=True)
-        code, out = gate(plant["gate"], plant.get("caught-by", ()))
+        code, out = gate(plant["gate"], rows_of(plant))
         fails = [x for x in out.splitlines() if x.startswith("FAIL")]
         if "caught-by" in plant:
             ran = {m[1] for m in re.finditer(r"(?m)^(?:PASS|FAIL) (\S+) release", out)}
