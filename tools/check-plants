@@ -5,8 +5,8 @@
 
 The fault goes into a copy of the tree, and wide/ and tests/tiny/ are made anew from it unless the fault is in them. `source` runs tools/check-source on
 the copy, which must fail with a line that holds the words in `red`; `rows` runs the release build of every row, and exactly the rows in `red` must
-fail; `widths` runs the counts of tools/check-widths, only on Linux on x86-64, where they are judged, unless the plant is for
-`anywhere`: each FAIL line must hold one of the
+fail, but for those that the unchanged copy skips on this machine; `widths` runs the counts of tools/check-widths, only on Linux on x86-64, where they are judged, unless the plant is for
+`anywhere`, and a plant for `linux` is likewise tried there only: each FAIL line must hold one of the
 words in `red`, and each of those must be in one. A plant with `goes-to` leaves its file as it is and puts the
 spoiled one there. The tools that judge are the copy's own, so that they can be spoiled too. The run starts with the unchanged copy, which must be green, so that a gate that is red for another reason can't pass for a caught fault. With
 --part 1/2, 2/2 the faults are shared out over two runs, and over more in the same way.
@@ -49,7 +49,7 @@ def spoil(plant):
 
 
 def gate(kind):
-    args = {"source": ["check-source"], "rows": ["check-rows", "--engine", "release"], "widths": ["check-widths", "--part", "counts", "--nodes", "20000", "120000"]}[kind]
+    args = {"source": ["check-source"], "rows": ["check-rows", "--engine", "release", "--peaks", "1"], "widths": ["check-widths", "--part", "counts", "--nodes", "20000", "120000"]}[kind]
     got = subprocess.run([sys.executable, "-I", COPY / "tools" / args[0], *args[1:]], cwd=COPY, capture_output=True, text=True)
     return got.returncode, got.stdout + got.stderr
 
@@ -64,13 +64,15 @@ def main():
     plants = [x for x in tomllib.loads((ROOT / "tests/plants.toml").read_text())["plant"]
               if (not a.only or a.only in x["name"]) and (not a.gate or a.gate == x["gate"])][part - 1::parts]
     if (platform.system(), platform.machine()) != ("Linux", "x86_64"):
-        for x in plants:
-            if x["gate"] == "widths" and not x.get("anywhere"):
-                print(f"SKIP {x['name']}: instructions are judged on Linux on x86-64 alone. This is no pass")
-        plants = [x for x in plants if x["gate"] != "widths" or x.get("anywhere")]
+        away = [x for x in plants if x["gate"] == "widths" and not x.get("anywhere") or x.get("linux")]
+        for x in away:
+            print(f"SKIP {x['name']}: what would see it counts on Linux on x86-64 alone. This is no pass")
+        plants = [x for x in plants if x not in away]
     fresh()
+    blind = set()
     for kind in sorted({x["gate"] for x in plants}):
         code, out = gate(kind)
+        blind |= {m[1] for m in re.finditer(r"(?m)^SKIP (\S+) release: ", out)} if kind == "rows" else set()
         if code != 0:
             print(out[-3000:])
             raise SystemExit(f"FAIL the unchanged tree is not green on {kind}")
@@ -82,7 +84,7 @@ def main():
         fails = [x for x in out.splitlines() if x.startswith("FAIL")]
         if plant["gate"] == "rows":
             red = {m[1] for x in fails if (m := re.match(r"FAIL (\S+) release", x))}
-            good = code != 0 and red == set(plant["red"]) and "does not build" not in out
+            good = code != 0 and red == set(plant["red"]) - blind and red and "does not build" not in out
         else:
             good = code != 0 and (len(fails) == len(plant["red"]) or plant["gate"] == "widths" and all(any(w in x for w in plant["red"]) for x in fails)) and all(any(w in x for x in fails) for w in plant["red"])
         bad += not good

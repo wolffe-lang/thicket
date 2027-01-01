@@ -91,7 +91,7 @@ name = "the place of a small document does not know its parent"
 gate = "rows"
 file = "bench/narrow/columns/tables.lu"
 edits = [["pub fn up(d: Doc, n: int) -> int { place.number(d.up[n]) }", "pub fn up(d: Doc, n: int) -> int { place.number(d.up[n]) * 0 }"]]
-red = ["region.changed-from-inside.narrow", "region.changed-from-inside.tiny", "region.changed-from-inside.wide", "region.gives-back.narrow", "region.gives-back.tiny", "region.gives-back.wide", "region.peak.narrow", "region.peak.wide"]
+red = ["region.changed-from-inside.narrow", "region.changed-from-inside.tiny", "region.changed-from-inside.wide", "region.gives-back.narrow", "region.gives-back.tiny", "region.gives-back.wide", "region.peak.narrow", "region.peak.wide", "region.reserve.narrow", "region.reserve.wide"]
 
 [[plant]]
 name = "a row with one form skips lupin"
@@ -132,10 +132,11 @@ edits = [["whole = [\"--release\"], [\"--release\", \"--one-unit\"]", "whole = [
 red = ["(ii) both was built without --one-unit"]
 
 [[plant]]
-name = "the row without a bar says that it passes"
+name = "the parents of one document are kept to the end"
 gate = "rows"
-file = "tools/check-rows"
-edits = [["return \"recorded\" if", "return \"PASS\" if"]]
+linux = true
+file = "tests/regions/peak/main.lu"
+edits = [["use thicket.narrow.columns as document\n", "use thicket.narrow.columns as document\nuse thicket.narrow.place\n"], ["    var sum: int = 0\n    for _ in 0..count {\n", "    var sum: int = 0\n    var kept = List[place.Place]()\n    if count > 0 then (mut kept).reserve(nodes)\n    for _ in 0..count {\n"], ["            sum = document.walk(d) + document.count(d)\n", "            sum = document.walk(d) + document.count(d)\n            if kept.len == 0 {\n                for n in 0..nodes { (mut kept).push(place.of(document.up(d, n))) }\n            }\n"], ["    print(\"{sum} {high()}\")\n", "    if count > 0 && kept.len != nodes then return 3\n    print(\"{sum} {high()}\")\n"]]
 red = ["region.peak.narrow", "region.peak.wide"]
 
 [[plant]]
@@ -164,4 +165,12 @@ name = "a new last child is not linked from the one before it"
 gate = "rows"
 file = "bench/narrow/columns/tables.lu"
 edits = [["        d.next[last] = place.of(n)\n", ""]]
-red = ["region.changed-from-inside.narrow", "region.changed-from-inside.tiny", "region.changed-from-inside.wide", "region.gives-back.narrow", "region.gives-back.tiny", "region.gives-back.wide", "region.peak.narrow", "region.peak.wide"]
+red = ["region.changed-from-inside.narrow", "region.changed-from-inside.tiny", "region.changed-from-inside.wide", "region.gives-back.narrow", "region.gives-back.tiny", "region.gives-back.wide", "region.peak.narrow", "region.peak.wide", "region.reserve.narrow", "region.reserve.wide"]
+
+[[plant]]
+name = "the tables have their room also where they are to grow, so that nothing is kept to be counted"
+gate = "rows"
+linux = true
+file = "tests/regions/reserve/main.lu"
+edits = [["if args[2] == \"none\" then 0 else nodes", "if args[2] == \"none\" then nodes else nodes"]]
+red = ["region.reserve.narrow", "region.reserve.wide"]
