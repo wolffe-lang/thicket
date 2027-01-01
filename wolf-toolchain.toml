@@ -1,0 +1,21 @@
+# The released archives thicket is built and tested with. tools/fetch-toolchain
+# refuses an archive whose sha256 differs from the digest here. The standard
+# library and the runtime are the ones inside the wolf archive.
+
+[wolf]
+version = "0.2.50"
+repo = "wolffe-lang/wolf-lang"
+rev = "4826c07ef7c6d434cb7c12c41e37608879f359e7"
+version_line = "wolf 0.2.50 (wolfgang, pin 4826c07)"
+aarch64-apple-darwin = "75a8c9cfe9c792fe6c66d44fc674350cdaf0ae3bb07a6acc28b12b4f6b77aae4"
+x86_64-unknown-linux-gnu = "20db0e27e79d825d08c262cebbca6e9d3272ca9c41bfab53cd735abc240cc6f2"
+aarch64-unknown-linux-gnu = "30ec10f54c922e83d97e50bee351d366acc137b7ae535d2e60d4e01634b082c1"
+
+[lupin]
+version = "0.1.64"
+repo = "wolffe-lang/wolf-interp"
+rev = "2c8aa5ec48552e3b2fd4039cad1f23aca50f3bdd"
+version_line = "lupin 0.1.64 (wolf-interp, reference interpreter at pin 5f1f1c9)"
+aarch64-apple-darwin = "b8c153dcc3e0f88d53de905cb9b89604ed5ff0de2e057a5056ee9b08a8ac586d"
+x86_64-unknown-linux-gnu = "4a88f2af64298e8972f65052ddf438ac4e9a5dbd52cd0423b32de88267aea882"
+aarch64-unknown-linux-gnu = "6cd048c0d73dafb63403a4409157ebff476c7a2738d81b1a04406b8fe023f329"
