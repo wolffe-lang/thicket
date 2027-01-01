@@ -1,5 +1,5 @@
 # Planted faults. tools/check-plants puts each into a copy of the tree, makes the other forms anew, and demands that its gate catches it: for `source`, as many
-# failures as `red` has entries, each with those words; for `rows`, exactly those rows. A text that is not found once is itself a failure.
+# failures as `red` has entries, each with those words; for `rows`, exactly those rows; for `widths`, failures with those words and no others. A text that is not found once is itself a failure.
 
 [[plant]]
 name = "a single module uses a doubled one"
@@ -92,3 +92,25 @@ gate = "rows"
 file = "bench/narrow/columns/tables.lu"
 edits = [["pub fn up(d: Doc, n: int) -> int { place.number(d.up[n]) }", "pub fn up(d: Doc, n: int) -> int { place.number(d.up[n]) * 0 }"]]
 red = ["region.gives-back.narrow", "region.gives-back.tiny", "region.gives-back.wide"]
+
+[[plant]]
+name = "a row with one form skips lupin"
+gate = "source"
+file = "tests/skips.txt"
+edits = [["region.two-widths E0306", "region.document E0306, for no reason, wolf-interp#485\nregion.two-widths E0306"]]
+red = ["source.skips: region.document holds one form and skips lupin"]
+
+[[plant]]
+name = "with both forms in the program the walk asks at each node which is in use"
+gate = "widths"
+file = "bench/both/main.lu"
+program = "tests/widths/planted.lu"
+edits = [["fn in_narrow(", "fn asking(d: narrow.Doc) -> int {\n    var sum: int = 0\n    var n: int = 0\n    loop {\n        let form = env_args()[0]\n        if form == \"wide\" then return 0\n        sum += narrow.one(d, n)\n        n = narrow.following(d, n, 0)\n        if n == 0 then return sum\n    }\n}\n\nfn in_narrow("], ["else narrow.walk(d) }", "else asking(d) }"]]
+red = ["(i) walk", "(ii) walk"]
+
+[[plant]]
+name = "the programs that are to be one unit are split"
+gate = "widths"
+file = "tools/check-widths"
+edits = [["whole = [\"--release\"], [\"--release\", \"--one-unit\"]", "whole = [\"--release\"], [\"--release\"]"]]
+red = ["(ii) walk", "(ii) both"]
