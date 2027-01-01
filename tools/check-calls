@@ -11,7 +11,7 @@ from a seed. Counted are, for each program, for the plain release build and for 
 Nothing is judged by these figures: the row says `recorded`, and only a run without them fails. It also says whether in any of the programs a loop of the
 plain build has a call for every hundredth node or more, and over a tenth more instructions than the same loop with `--one-unit`. They are counted on Linux
 alone. With --planted `place.number` is spoiled so that it must stay a call, and every loop must then show one call for a node or more, or the counter sees
-nothing. With --only-types every program goes through the compiler without being built."""
+nothing. Each call is then a link that is followed, and a walk may follow at most three for a node: that is held too. With --only-types every program goes through the compiler without being built."""
 import argparse
 import json
 import random
@@ -150,8 +150,8 @@ def main():
         return 1 if bad else 0
     (WORK / "calls.json").write_text(json.dumps(rows, indent=1) + "\n")
     if a.planted:
-        blind = [x for x in rows if x["calls"] < 1]
-        print(f"{'RED' if blind else 'GREEN'} region.small-calls, planted: {len(rows) - len(blind)} of {len(rows)} loops show a call for each node")
+        blind = [x for x in rows if x["calls"] < 1 or x["loop"] == "walk" and x["calls"] > 3]
+        print(f"{'RED' if blind else 'GREEN'} region.small-calls, planted: {len(rows) - len(blind)} of {len(rows)} loops show a call for each node, and no walk follows over 3 links for one")
         return 1 if blind else 0
     whole = {(x["beside"], x["form"], x["loop"]): x["each"] for x in rows if x["build"] == "one-unit"}
     dear = [(x, whole[x["beside"], x["form"], x["loop"]]) for x in rows if x["build"] == "plain"]
