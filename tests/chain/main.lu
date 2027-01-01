@@ -10,9 +10,11 @@ use thicket.names
 use thicket.narrow.doc as document
 use thicket.narrow.place
 
-/// A number in a line; -1 if there is none.
+/// A number in a line; -1 if there is none. `+3` is the fourth name that is not in the fixed list, and `^3` the namespace whose address is that name.
 fn number(words: List[str], i: int) -> int {
     if i >= words.len then return -1
+    if words[i].starts_with("+") then return names.COUNT + (words[i][1..].to_int() else 0)
+    if words[i].starts_with("^") then return 16 + names.COUNT + (words[i][1..].to_int() else 0)
     words[i].to_int() else -1
 }
 
@@ -33,6 +35,24 @@ fn identifier(d: document.Doc, s: names.Span) -> str {
     "\"{show(d, s.from, s.to)}\""
 }
 
+/// A name's number as a line of the file has it.
+fn shown(name: int) -> str { if name < names.COUNT then "{name}" else "+{name - names.COUNT}" }
+
+fn shown_space(space: int) -> str {
+    if space < 16 + names.COUNT then "{space}" else "^{space - 16 - names.COUNT}"
+}
+
+fn attributes(d: document.Doc, n: int) -> str {
+    var out = ""
+    var a = document.first_attribute(d, n)
+    while a >= 0 && out.len < 100000 {
+        let gap = if out == "" then "" else " "
+        out += "{gap}{shown(document.attribute_name(d, a))}={document.attribute_value(d, a)}"
+        a = document.next_attribute(d, a)
+    }
+    if out == "" then "none" else out
+}
+
 fn look(d: document.Doc, n: int) -> str {
     let kind = document.kind(d, n)
     let loose = if document.is_loose(d, n) then " loose" else ""
@@ -43,7 +63,7 @@ fn look(d: document.Doc, n: int) -> str {
     } else {
         ""
     }
-    "{kind} up {document.up(d, n)} first {document.first(d, n)} last {document.last(d, n)} next {document.next(d, n)} prev {document.prev(d, n)} name {document.name(d, n)}{loose}{text}"
+    "{kind} up {document.up(d, n)} first {document.first(d, n)} last {document.last(d, n)} next {document.next(d, n)} prev {document.prev(d, n)} name {shown(document.name(d, n))}{loose}{text}"
 }
 
 fn broken(d: document.Doc) -> str {
@@ -73,12 +93,15 @@ fn spoil(mut d: document.Doc, column: str, n: int, to: int) {
     if column == "one" { d.one[n] = place.of(to) }
     if column == "two" { d.two[n] = place.of(to) }
     if column == "bits" { d.bits[n] = to as u16 }
+    if column == "attribute_name" { d.attributes[n].name = place.of(to) }
+    if column == "attribute_value" { d.attributes[n].value = place.of(to) }
+    if column == "value_from" { d.values[n].from = place.of(to) }
 }
 
 fn made(n: int) { print("{n}") }
 
 /// Makes one call. It answers whether the call was one that changes a document.
-fn call(mut d: document.Doc, line: str) -> bool {
+fn call(mut d: document.Doc, mut to: document.Builder, line: str) -> bool {
     let w = line.words()
     let a = number(w, 1)
     let b = number(w, 2)
@@ -122,6 +145,32 @@ fn call(mut d: document.Doc, line: str) -> bool {
             let dropped = document.note_drop(mut d, a, b)
             print("{dropped}")
         },
+        "name_of" => {
+            let src = said(line)
+            print(shown(document.name_of(mut d, mut to, a, src, 0, src.len)))
+        },
+        "value_of" => {
+            let src = said(line)
+            made(document.value_of(mut d, mut to, src, 0, src.len))
+        },
+        "add" => {
+            let src = said(line)
+            let added = document.attribute_add(mut d, mut to, a, b, src, 0, src.len)
+            print("{added}")
+        },
+        "put" => {
+            let added = document.attribute_put(mut d, mut to, a, b, c)
+            print("{added}")
+        },
+        "set" => {
+            let src = said(line)
+            document.attribute_set(mut d, mut to, a, b, src, 0, src.len)
+        },
+        "drop" => {
+            let dropped = document.attribute_drop(mut d, a, b)
+            print("{dropped}")
+        },
+        "lack" => document.lack(mut d, a, b, c),
         _ => {
             ask(mut d, line, w, a, b)
             return false
@@ -138,8 +187,8 @@ fn ask(mut d: document.Doc, line: str, w: List[str], a: int, b: int) {
                 "{document.count(d)} nodes, mode {document.mode(d)}, {document.changes(d)} changes",
             ),
         "size" => print("{document.size(d)}"),
-        "name" => print("{document.name(d, a)}"),
-        "element_name" => print("{document.element_name(d, a)}"),
+        "name" => print(shown(document.name(d, a))),
+        "element_name" => print(shown(document.element_name(d, a))),
         "text_from" => print("{document.text_from(d, a)}"),
         "text_to" => print("{document.text_to(d, a)}"),
         "up" => print("{document.up(d, a)}"),
@@ -152,7 +201,28 @@ fn ask(mut d: document.Doc, line: str, w: List[str], a: int, b: int) {
         "name_text" => {
             let s = document.name_text(d, a)
             let text = if s.fixed then names.LIST[s.from..s.to] else show(d, s.from, s.to)
-            print("{names.space_of(a)} \"{text}\"")
+            print("{shown_space(document.namespace(d, a))} \"{text}\"")
+        },
+        "namespace_of" => {
+            let src = said(line)
+            print("{names.namespace_of(src, 0, src.len)}")
+        },
+        "find_name" => {
+            let src = said(line)
+            print(shown(document.find_name(d, a, src, 0, src.len)))
+        },
+        "first_attribute" => print("{document.first_attribute(d, a)}"),
+        "attribute" => print("{document.attribute(d, a, b)}"),
+        "attributes" => print(attributes(d, a)),
+        "value" => print("\"{show(d, document.value_from(d, a), document.value_to(d, a))}\""),
+        "value_is" => {
+            let s = str_from_utf8(said(line)) else ""
+            print("{document.value_is(d, a, s)}")
+        },
+        "lacks" => print("{document.lacks(d)}"),
+        "lack_at" => {
+            let l = document.lack_at(d, a)
+            print("{l.what} {shown(l.name)} {l.count} {l.node}")
         },
         "check" => print(broken(d)),
         "spoil" => spoil(mut d, w[1], b, number(w, 3)),
@@ -191,13 +261,18 @@ fn main() -> int {
     while at < lines.len {
         region page {
             var d = document.doc(names.no_guess())
+            var to = document.builder(d)
             var each = false
             while at < lines.len && lines[at] != "new" {
-                region turn {
-                    if lines[at] == "each" {
-                        each = true
-                    } else if call(mut d, lines[at]) && each {
-                        print("  {document.changes(d)} {broken(d)}")
+                if lines[at] == "builder" {
+                    to = document.builder(d)
+                } else {
+                    region turn {
+                        if lines[at] == "each" {
+                            each = true
+                        } else if call(mut d, mut to, lines[at]) && each {
+                            print("  {document.changes(d)} {broken(d)}")
+                        }
                     }
                 }
                 at += 1
