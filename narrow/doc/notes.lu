@@ -29,6 +29,7 @@ fn slot_with(d: Doc, n: int) -> int {
     if d.note_at.len == 0 then return -1
     var at = slot_of(d, n)
     loop {
+        // step
         let found = d.note_at[at]
         if place.number(found) == 0 then return -1
         if place.number(found) != place.IMPOSSIBLE && place.number(d.notes[place.number(found) - 1].node) == n then return at
@@ -47,6 +48,7 @@ fn put(mut d: Doc, i: int) {
     }
     var at = slot_of(d, n)
     while place.number(d.note_at[at]) != 0 && place.number(d.note_at[at]) != place.IMPOSSIBLE {
+        // step
         at = if at + 1 == d.note_at.len then 0 else at + 1
     }
     if place.number(d.note_at[at]) == place.IMPOSSIBLE { d.deleted -= 1 }
