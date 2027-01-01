@@ -3,7 +3,7 @@
 //!     main FILE
 //!
 //! A line of the file is a call and its arguments. Each is made from inside of a region of its own, which ends before the next begins; `new` ends the document
-//! and begins another. A text stands behind a colon to the end of its line. Of a document type's two identifiers `-` is an absent one, and `=` begins
+//! and begins another. `builder` takes a new builder in the place of the one that is used, and `other` the other one of two. A text stands behind a colon to the end of its line. Of a document type's two identifiers `-` is an absent one, and `=` begins
 //! one that is there. A call that answers nothing says nothing, but for `each`, after which every changing call says the change count and what `check` finds.
 
 use thicket.names
@@ -171,6 +171,11 @@ fn call(mut d: document.Doc, mut to: document.Builder, line: str) -> bool {
             print("{dropped}")
         },
         "lack" => document.lack(mut d, a, b, c),
+        "find_with" => {
+            let src = said(line)
+            print(shown(document.find_name_with(d, mut to, a, src, 0, src.len)))
+            return false
+        },
         _ => {
             ask(mut d, line, w, a, b)
             return false
@@ -262,16 +267,25 @@ fn main() -> int {
         region page {
             var d = document.doc(names.no_guess())
             var to = document.builder(d)
+            var second = document.builder(d)
+            var by_second = false
             var each = false
             while at < lines.len && lines[at] != "new" {
                 if lines[at] == "builder" {
-                    to = document.builder(d)
+                    if by_second { second = document.builder(d) } else { to = document.builder(d) }
+                } else if lines[at] == "other" {
+                    by_second = !by_second
                 } else {
                     region turn {
                         if lines[at] == "each" {
                             each = true
-                        } else if call(mut d, mut to, lines[at]) && each {
-                            print("  {document.changes(d)} {broken(d)}")
+                        } else {
+                            let changed = if by_second {
+                                call(mut d, mut second, lines[at])
+                            } else {
+                                call(mut d, mut to, lines[at])
+                            }
+                            if changed && each { print("  {document.changes(d)} {broken(d)}") }
                         }
                     }
                 }

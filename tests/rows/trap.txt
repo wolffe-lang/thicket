@@ -445,3 +445,7 @@ name_text +1
 [trap.reading.no-lack]
 lack_at 0
 !
+
+[trap.lack-what-below-zero]
+lack -1 @P 0
+! lack
