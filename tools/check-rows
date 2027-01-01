@@ -88,6 +88,12 @@ def marked(nodes):
 
 def large(what, n, other):
     """What tests/regions/large must say, worked out from its description."""
+    if what == "given":
+        return f"{n} added, {n} in order, sound\n"
+    if what == "lacked":
+        return f"{n} lacked, the last {n - 1} 2 times, sound\n"
+    if what == "puts":
+        return f"{n} put, {other} bytes, sound\n"
     if what == "hold":
         return "within\n"
     if what == "deep":
@@ -319,7 +325,8 @@ def main():
             table[f"region.reserve.{form}"] = ("reserve", form, [], "")
             table[f"region.peak.{form}"] = ("peak", form, [], "")
         for name, size, what, n, other in (("walk.deep-1000000", 1000000, "deep", 1000000, 0), ("walk.wide-1000000", 1000000, "wide", 1000000, 0), ("note.many.rising", 100000, "many", 100000, 1),
-                                           ("note.many.falling", 100000, "many", 100000, -1), ("note.many.mixed", 100000, "many", 100000, 61803), ("note.come-and-go", 50000, "come", 1000000, 1000),
+                                           ("note.many.falling", 100000, "many", 100000, -1), ("note.many.mixed", 100000, "many", 100000, 61803), ("note.come-and-go", 50000, "come", 1000000, 1000), ("attribute.many", 100000, "given", 100000, 0),
+                                           ("lack.many", 100000, "lacked", 100000, 0), ("attribute.put-steps", 50000, "puts", 10000, 50000),
                                            *((f"hold.{how}-{n}", n, "hold", n, k + 1) for k, how in enumerate(("guessed", "not-guessed", "notes")) for n in (1000, 200000))):
             if size < scripts.IMPOSSIBLE[form]:
                 table[f"{name}.{form}"] = ("large", form, [what, str(n), str(other)], large(what, n, other))

@@ -4,6 +4,9 @@
 //!     main wide N        N elements below the document, hung behind the last and before the first by turns; then all are taken out
 //!     main many N ORDER  a note on each of N elements; ORDER goes from one to the next
 //!     main hold N HOW    how much memory N nodes take: HOW is 1 if their room was guessed, 2 if not, and 3 if each other node has a note as well
+//!     main given N       N attributes of as many names on one element, each added twice
+//!     main lacked N      N names that are lacked, each twice
+//!     main puts N BYTES  one value of so many bytes, put on N elements
 //!     main come N LIVE   N notes that come and go, LIVE of them at a time
 
 use thicket.names
@@ -156,6 +159,68 @@ fn hold(n: int, how: int) {
     }
 }
 
+/// The number of the name `n` and i, without a namespace.
+fn numbered(mut d: document.Doc, mut to: document.Builder, i: int) -> int {
+    let name = "n{i}"
+    let src = copy name.bytes()
+    document.name_of(mut d, mut to, names.IN_NONE, src, 0, src.len)
+}
+
+fn given(n: int) {
+    var d = document.doc(names.no_guess())
+    var to = document.builder(d)
+    let e = document.element(mut d, names.P)
+    let other = document.element(mut d, names.Q)
+    let src = copy "v".bytes()
+    document.attribute_add(mut d, mut to, other, names.AT_ID, src, 0, 1)
+    var added: int = 0
+    for round in 0..2 {
+        for i in 0..n {
+            region turn {
+                let name = numbered(mut d, mut to, i)
+                if document.attribute_add(mut d, mut to, e, name, src, 0, 1) { added += 1 }
+            }
+        }
+    }
+    var count: int = 0
+    var a = document.first_attribute(d, e)
+    while a >= 0 && count <= n {
+        if document.attribute_name(d, a) == names.COUNT + count { count += 1 }
+        a = document.next_attribute(d, a)
+    }
+    print("{added} added, {count} in order, {sound(d)}")
+}
+
+fn lacked(n: int) {
+    var d = document.doc(names.no_guess())
+    var to = document.builder(d)
+    let e = document.element(mut d, names.P)
+    for round in 0..2 {
+        for i in 0..n {
+            region turn {
+                let name = numbered(mut d, mut to, i)
+                document.lack(mut d, 1, name, e)
+            }
+        }
+    }
+    let l = document.lack_at(d, document.lacks(d) - 1)
+    print("{document.lacks(d)} lacked, the last {l.name - names.COUNT} {l.count} times, {sound(d)}")
+}
+
+fn puts(n: int, size: int) {
+    var d = document.doc(names.no_guess())
+    var to = document.builder(d)
+    var src = List[byte]()
+    for _ in 0..size { (mut src).push(97 as byte) }
+    let v = document.value_of(mut d, mut to, src, 0, src.len)
+    var added: int = 0
+    for _ in 0..n {
+        let e = document.element(mut d, names.P)
+        if document.attribute_put(mut d, mut to, e, names.AT_CLASS, v) { added += 1 }
+    }
+    print("{added} put, {document.value_to(d, v) - document.value_from(d, v)} bytes, {sound(d)}")
+}
+
 fn main() -> int {
     let args = env_args()
     let n = args[1].to_int() else 0
@@ -163,6 +228,9 @@ fn main() -> int {
         match args[0] {
             "deep" => deep(n),
             "wide" => wide(n),
+            "given" => given(n),
+            "lacked" => lacked(n),
+            "puts" => puts(n, args[2].to_int() else 1),
             "hold" => hold(n, args[2].to_int() else 1),
             "many" => many(n, args[2].to_int() else 1),
             _ => come(n, args[2].to_int() else 1),
