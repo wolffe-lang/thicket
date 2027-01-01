@@ -13,6 +13,8 @@ aarch64-unknown-linux-gnu = "30ec10f54c922e83d97e50bee351d366acc137b7ae535d2e60d
 
 [lupin]
 version = "0.1.64"
+# Whether this release runs a program with two modules of one last name (wolf-interp#485). If it does, no row may skip for that.
+carries_485 = false
 repo = "wolffe-lang/wolf-interp"
 rev = "2c8aa5ec48552e3b2fd4039cad1f23aca50f3bdd"
 version_line = "lupin 0.1.64 (wolf-interp, reference interpreter at pin 5f1f1c9)"

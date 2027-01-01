@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rules about the tree that no row can hold.
 
-    python3 -I tools/check-source [--tree DIR]
+    python3 -I tools/check-source [--tree DIR] [--log FILE ...]
 
     - LICENSE and LICENSE-TRAINING-DATA are the organization's, byte for byte.
     - wide/ and tests/tiny/ are what tools/make-wide makes of narrow/, byte for byte.
@@ -15,7 +15,11 @@
     - thicket's own modules reach no file, process, clock or network, and contain no `unsafe`, `extern` or `import c`.
     - The modules of the package name each other in full (`use thicket.names`).
     - The public names are exactly those tests/public.txt lists.
-    - The rows that skip lupin are exactly those whose program holds both forms: the row `source.skips`.
+    - No doubled module but `place` finds out which form it is: none has a constant, a field or a parameter that says so, and none sets `IMPOSSIBLE` or `LAST`
+      against numbers written out or constants alone. Against a value of the document both are allowed.
+    - The row `source.skips`: of the rows that are for lupin, those that skip it are exactly those whose program holds, itself or through what it imports,
+      two modules of one last name; each names E0306 and wolf-interp#485. With a lupin that carries the mend there are none. With --log the lines of a run
+      are held to the same, in both directions.
     - Every file is formatted as `wolf fmt` would.
 """
 import argparse
@@ -51,6 +55,22 @@ def code_of(line):
 def numbers(code):
     for m in re.finditer(r"\b(0x[0-9a-fA-F_]+|0b[01_]+|0o[0-7_]+|\d[\d_]*)\b", code):
         yield int(m[1].replace("_", ""), 0) if not re.fullmatch(r"0\d+", m[1]) else int(m[1])
+
+
+WHICH = r"(?:is_|which_)?(?:narrow|wide|tiny|form|width)(?:_form)?"
+
+
+def asks(code):
+    """Whether a line of a doubled module finds out which form it is."""
+    if re.search(rf"\bconst\s+{WHICH}\b", code, re.I) or re.search(rf"\b(?:is_(?:narrow|wide|tiny)|which_form|form)\s*:", code) or re.search(r"\b(?:narrow|wide|tiny)\s*:\s*bool\b", code):
+        return True
+    for piece in re.split(r"&&|\|\||(?<![=!<>])=(?!=)|[(){}\[\],;:]|->|\b(?:if|then|else|return|while|let|var|const|assert)\b", code):
+        if not re.search(r"\b(?:IMPOSSIBLE|LAST)\b", piece) or not re.search(r"[-+*/%&|^<>=]", piece):
+            continue
+        words = re.sub(r"\b(?:\w+\.)?[A-Z][A-Z0-9_]*\b|\b\d[\w]*\b|\bas\s+\w+\b", " ", piece)
+        if not re.search(r"[A-Za-z_]", words):
+            return True
+    return False
 
 
 def side(where):
@@ -103,6 +123,8 @@ def faults(where, text):
             if re.search(r"\bfn\s*\([^)]*\bDoc\b", code):
                 said.append("a function value that takes a document")
             if module != "place":
+                if asks(code):
+                    said.append("a doubled module finds out which form it is")
                 if re.search(r"\bas\s+(?:\w+\.)?Place\b|\bdistinct\b", code):
                     said.append("a cast to a place, or a type like one, outside of place.lu")
                 if re.search(r"\bu32\b", code) and not re.search(r"\bages\b", code):
@@ -121,9 +143,24 @@ def public(where, text):
     return [f"{module} {m[1]} {m[2]}" for m in re.finditer(r"(?m)^pub (fn|struct|enum|const|error|type) (\w+)", text)]
 
 
+def skipped(tree, logs):
+    """The row `source.skips`."""
+    must, listed, bad = forms.must_skip(tree), forms.skips(tree), []
+    for row in sorted(must ^ set(listed)):
+        bad.append(f"source.skips: {row} " + ("holds two modules of one name and does not skip lupin" if row in must else "skips lupin and nothing keeps it from running there"))
+    bad += [f"source.skips: {row} skips lupin without naming E0306 and wolf-interp#485" for row, why in listed.items() if "E0306" not in why or "wolf-interp#485" not in why]
+    if logs:
+        said = [x for f in logs for x in f.read_text().split("\n") if re.match(r"SKIP \S+ (?:\S+ )?lupin: ", x)]
+        for row in sorted(must ^ {x.split()[1] for x in said}):
+            bad.append(f"source.skips: {row} " + ("has no line in the log that it skips lupin" if row in must else "says in the log that it skips lupin, and may not"))
+        bad += [f"source.skips: the log skips without naming E0306 and wolf-interp#485: {x}" for x in said if "E0306" not in x or "wolf-interp#485" not in x]
+    return bad
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--tree", type=Path, default=ROOT)
+    p.add_argument("--log", type=Path, action="append")
     tree = p.parse_args().tree.resolve()
     bad = []
     for name, want in SAME.items():
@@ -145,13 +182,7 @@ def main():
     promised = [x for x in (tree / "tests/public.txt").read_text().split("\n") if x and x[0] != "#"]
     for x in sorted(set(names) ^ set(promised)):
         bad.append(f"{x} is {'not listed' if x in names else 'listed and missing'} in tests/public.txt")
-    skipped, rows = forms.skips(tree), [x for x in (tree / "tests/rows.txt").read_text().split("\n") if x.startswith("region.")]
-    for row in sorted({*skipped, *rows}):
-        both = row in rows and forms.holds_both(forms.source_of(row, tree).read_text())
-        if both != (row in skipped):
-            bad.append(f"source.skips: {row} {'holds both forms and does not skip' if both else 'holds one form and skips'} lupin")
-        elif both and not re.search(r"\bE0306\b.*#\d+", skipped[row]):
-            bad.append(f"source.skips: {row} skips lupin without E0306 and an issue")
+    bad += skipped(tree, p.parse_args().log)
     if len(own) < 4:
         bad.append(f"only {len(own)} source files were found")
     got = subprocess.run([forms.WOLF, "fmt", "--check", *files], cwd=tree, capture_output=True, text=True)
