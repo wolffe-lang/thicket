@@ -1,0 +1,123 @@
+# What a document grows by. `~3` is 3 less than the largest place of a form, and `$3` 3 less than the most names that there can be.
+
+[grow.guess]
+guess 10 3 100 200 12
+= 31 20 22 500
+guess 0 0 0 0 0
+= 8 4 17 256
+
+[grow.no-guess]
+with 0 0 0 0
+element @P
+= 1
+text :abc
+= 2
+append 1 2
+add 1 @AT_CLASS :x
+= true
+text_more 2 :d
+dump 1
+= | <p>
+= |   class="x"
+= |   "abcd"
+= (31 bytes)
+about
+= 3 nodes, mode 0, 5 changes
+check
+= sound
+
+[grow.guess-too-low]
+with 1 1 1 1
+element @P
+= 1
+text :abc
+= 2
+append 1 2
+add 1 @AT_CLASS :x
+= true
+add 1 @AT_ID :y
+= true
+attributes 1
+= @AT_CLASS=0 @AT_ID=1
+text_more 2 :d
+look 2
+= 2 up 1 first 0 last 0 next 0 prev 0 name -1 "abcd"
+check
+= sound
+
+# More than places of 16 bits can count: the guess is cut.
+[grow.guess-too-high]
+with 100000 100000 100000 100000
+element @P
+= 1
+text :abc
+= 2
+append 1 2
+add 1 @AT_CLASS :x
+= true
+attributes 1
+= @AT_CLASS=0
+text_more 2 :d
+look 2
+= 2 up 1 first 0 last 0 next 0 prev 0 name -1 "abcd"
+check
+= sound
+
+[grow.fits]
+fits 0 0 0 0
+= true
+fits 1 1 1 0
+= true
+# Each node may get two notes.
+fits $1 0 0 0
+= true
+fits $0 0 0 0
+= false
+fits 0 0 ~0 0
+= true
+# Each attribute may have a new name.
+fits 0 $565 0 0
+= true
+fits 0 $564 0 0
+= false
+text :a
+= 1
+fits 0 0 ~1 0
+= true
+fits 0 0 ~0 0
+= false
+name_of 0 :b
+= +0
+fits 0 0 ~2 0
+= true
+fits 0 0 ~1 0
+= false
+fits 0 $566 0 0
+= true
+fits 0 $565 0 0
+= false
+fits $2 0 0 1
+= true
+fits $1 0 0 1
+= false
+
+[grow.fits-with-a-move]
+text :ab
+= 1
+text :x
+= 2
+fits 0 0 ~3 0
+= true
+fits 0 0 ~3 2
+= true
+fits 0 0 ~2 2
+= false
+fits 0 0 ~3 1
+= false
+fits 0 0 $4 1
+= true
+fits 0 0 $3 1
+= false
+# Nothing is added to it, so it stays.
+fits 1 0 0 1
+= true

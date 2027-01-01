@@ -9,6 +9,12 @@ import model  # noqa: E402
 IMPOSSIBLE = {"narrow": 2**32 - 1, "wide": 2**63 - 1, "tiny": 2**16 - 1}
 
 
+def edged(calls, impossible):
+    """What is asked about the edge, which each form has somewhere else: `~3` is 3 less than the largest place, and `$3` 3 less than the most names."""
+    last = impossible // 2 + 1
+    return [re.sub(r"([~$])(\d+)", lambda m: str((impossible if m[1] == "~" else last) - int(m[2])), x) if x.startswith("fits ") else x for x in calls]
+
+
 def written(tree):
     """Every row of tests/rows: its name, its calls, and what they must say. A last entry that is a Trap is one."""
     names = model.Names((tree / "names/list.lu").read_text())
@@ -57,7 +63,7 @@ def main():
         # What a spoiled document breaks is for the hand alone.
         if name.startswith("check."):
             continue
-        got = model.answers(calls, names, IMPOSSIBLE["narrow"])
+        got = model.answers(edged(calls, IMPOSSIBLE["narrow"]), names, IMPOSSIBLE["narrow"])
         if not same(got, want):
             bad += 1
             print(f"FAIL {name}: the model and the hand differ: {difference(got, want)}")
