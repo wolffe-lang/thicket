@@ -45,7 +45,8 @@ pub fn of(n: int) -> Place { n as u16 as Place }
 /// The number of a place.
 pub fn number(p: Place) -> int { p as u16 as int }
 '''
-FORMS = {"64": ("wide", "wide.", WIDE), "16": ("tests/tiny", "tests.tiny.", TINY)}
+# The form "32" is a second copy of the ordinary one in the place of the wide one: tools/check-widths measures against it, and nothing commits it.
+FORMS = {"64": ("wide", "wide.", WIDE), "16": ("tests/tiny", "tests.tiny.", TINY), "32": ("wide", "wide.", "")}
 
 
 def other(name, text, form):
@@ -55,7 +56,8 @@ def other(name, text, form):
     if name == "place/place.lu":
         if text.count(BEGINS) != 1 or text.count(ENDS) != 1 or text.index(BEGINS) > text.index(ENDS):
             raise SystemExit("FAIL narrow/place/place.lu does not have its two marks once each, in order")
-        text = text[:text.index(BEGINS) + len(BEGINS)] + width + text[text.index(ENDS):]
+        if width:
+            text = text[:text.index(BEGINS) + len(BEGINS)] + width + text[text.index(ENDS):]
     return text
 
 

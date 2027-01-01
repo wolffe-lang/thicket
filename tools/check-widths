@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The proof that two forms of a document live in one program, and that the ordinary one does not pay for the other: the row `region.two-widths`.
 
-    python3 -I tools/check-widths [--nodes SMALL LARGE] [--part answers|counts] [--one-unit] [--json FILE]
+    python3 -I tools/check-widths [--nodes SMALL LARGE] [--part answers|counts] [--json FILE]
 
 It builds programs from the small document in bench/narrow and the other forms that tools/make-wide makes of it: the forms of 32 and 64 bits
 together, and those of 16 and 32, whose edge can be reached. Seven things must hold, each in the default build and in the release build where the
@@ -11,25 +11,30 @@ two can differ:
     2  16 and 32: 65,000 nodes open in the small form; it refuses 70,000, and the large one takes them, from the same source in the same run
     3  both forms give the same tree
     4  32 and 64: the region of each holds what its widths make, and no more than 8 KiB beside that
-    5  32 and 64: for each node the ordinary form takes no more than 1 in 100 more instructions in the program with both forms than in one that has
-       it alone, to build and to walk; and no call to a function of place.lu is left in either release program
+    5  32 and 64: for each node the ordinary form takes no more than 1 in 100 more instructions, to build and to walk, (i) in the release program with
+       both forms than in a control, the same program with a second copy of the ordinary form in the place of the wide one; and (ii) with both forms than
+       alone, each built as one unit (`--one-unit`), where no call to a function of place.lu may be left
     6  the same when each changing call is made from inside of a shorter region
     7  a caller outside of both forms has one open inside of the other, in either order, and uses both
 
 `wolf build --release` splits a program into up to eight units. A small function of another unit is inlined where it is called directly, but not where the
-call only came in with another function that was inlined. So which calls are left depends on what else is in the program. With --one-unit the release programs of point 5 are built as one unit, which the compiler offers for that.
+call only came in with another function that was inlined. So which calls are left depends on what else is in the program, and what the split costs every
+program of several modules pays, with one width or two. (i) leaves it out by giving it to both programs, and (ii) by not splitting. The ordinary form
+alone in a split program is recorded beside them, and shows what the split costs.
+
+The counts are judged on Linux on x86-64, where they are exact. On macOS, where the system's own work is in them, they are recorded and no more.
 
 lupin 0.1.64 refuses a program in which two modules have the same last name (E0306, wolf-interp#485, mended and not yet released). So it is skipped here, by
 name, and only for that refusal; once it runs such a program, its answers are judged like the others.
 
 The trees are compared with those that this tool makes of the same sources. What a program costs to start falls out of the counts, since they are
-taken at two sizes. Beside the two programs of point 5 stands a third, recorded and not judged: it has the ordinary form and, in place of the wide one, as
-large a module of the same width. What it costs more than the first does not come from the second width. The sizes of the programs and the time that building them takes are recorded and not judged.
+taken at two sizes. The sizes of the programs and the time that building them takes are recorded and not judged.
 """
 import argparse
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -43,6 +48,8 @@ import steps  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / ".work" / "widths"
+# tools/check-plants puts a spoiled program with both forms here; the control is never spoiled.
+PLANTED = ROOT / "tests" / "widths" / "planted.lu"
 EDGE = (("thicket.narrow.", "thicket.tests.tiny."), ("thicket.wide.", "thicket.narrow."))
 # Bytes for each node, by width: six places and the marks.
 EACH = {16: 14, 32: 26, 64: 50}
@@ -198,6 +205,7 @@ def show_answers(gate):
         if edge.count(f"use {old}") != 1:
             raise SystemExit(f"FAIL tests/widths/main.lu does not use {old} once")
         edge = edge.replace(f"use {old}", f"use {new}")
+    forms.stage(WORK)
     sources = [SMALL, source(65000, 60000), source(70000, 60000)]
     for pair, widths, said in (("16+32", (16, 32), edge), ("32+64", (32, 64), text)):
         home = forms.program(WORK, pair, said)
@@ -219,45 +227,57 @@ def show_answers(gate):
             print(got.stdout[-400:], got.stderr[-800:])
         answers(gate, pair, widths, sources[:1], "checked", said["stdout_inline"].encode() if good else None)
         got = subprocess.run([forms.LUPIN, "run", "main.lu", "0"], cwd=home, capture_output=True, env={**os.environ, "WOLF_STD": str(forms.WOLF.parent / "std")})
-        if got.returncode == 2 and b"E0306" in got.stdout + got.stderr:
-            print(f"SKIP {pair} lupin: it refuses two modules of one last name in one program, E0306, wolf-interp#485")
+        reason = forms.skips().get("region.two-widths")
+        if reason and got.returncode == 2 and b"E0306" in got.stdout + got.stderr:
+            print(f"SKIP region.two-widths {pair} lupin: {reason}")
         else:
             if got.returncode != 0:
                 print((got.stdout[-400:] + got.stderr[-800:]).decode(errors="replace"))
             answers(gate, pair, widths, sources[:1], "lupin", got.stdout if got.returncode == 0 else None)
 
 
-def show_counts(gate, few, many, how):
-    programs, record = {}, {}
-    both = (ROOT / "bench/both/main.lu").read_text()
-    texts = {"alone": (ROOT / "bench/alone/main.lu").read_text(), "both": both, "beside": both.replace("use thicket.wide.columns as", "use thicket.narrow.records as")}
-    for name, text in texts.items():
-        home = forms.program(WORK, name, text)
+def show_counts(gate, few, many):
+    judged = (platform.system(), platform.machine()) == ("Linux", "x86_64")
+    record, each = {}, {}
+    both, alone = ((ROOT / f"bench/{x}/main.lu").read_text() for x in ("both", "alone"))
+    split, whole = ["--release"], ["--release", "--one-unit"]
+    for part, name, text, how in (("i", "both", both, split), ("i", "control", both, split), ("i", "alone", alone, split),
+                                  ("ii", "both", both, whole), ("ii", "alone", alone, whole)):
+        place = WORK / f"{part}-{name}"
+        forms.stage(place, wide="32" if name == "control" else "64")
+        home = forms.program(place, "main", text)
+        if name == "both" and PLANTED.exists():
+            (home / "main.lu").write_text(PLANTED.read_text())
         release, took = built(home, *how)
-        programs[name] = (home, release)
         left, every = calls(release)
-        record[name] = {"bytes": release.stat().st_size, "seconds": round(took, 2), "calls": left}
-        print(f"RECORD {name}: the release program has {release.stat().st_size} bytes and took {took:.1f} s to build")
-        if name == "beside":
-            print(f"RECORD beside: {len(left)} calls to functions of place.lu, in {', '.join(sorted(set(left))) or 'no function'}")
-            continue
-        gate(5, not left and every > 0, f"{name}: {len(left)} calls to functions of place.lu among {every} to functions of thicket, in {', '.join(sorted(set(left))) or 'no function'}")
-    for what in ("build", "inside", "walk"):
-        got = []
-        for name, form in (("alone", "narrow"), ("both", "narrow"), ("both", "wide"), ("beside", "narrow")):
-            home, binary = programs[name]
-            try:
-                took = [steps.spent([binary, form, what], n, home, what == "walk") for n in (few, many)]
-            except steps.NotCounted as e:
-                print(f"SKIP point 5, and 6 as far as it counts: {e}. This is no pass")
-                return record
-            got.append((took[1] - took[0]) / (many - few))
-            record[f"{what} {name} {form}"] = {"nodes": [few, many], "counts": took, "each": got[-1]}
-        alone, both, wide, beside = got
-        gate(6 if what == "inside" else 5, 0 < both <= alone * MORE,
-             f"{what}: {both:.3f} instructions for a node with both forms in the program and {alone:.3f} with one, "
-             f"{100 * (both / alone - 1):+.3f} in 100")
-        print(f"RECORD {what}: the wide form takes {wide:.3f} for a node, and the ordinary one beside a second module of its own width {beside:.3f}")
+        where = f"({part}) {name}"
+        record[where] = {"bytes": release.stat().st_size, "seconds": round(took, 2), "calls": left}
+        said = f"{where}: {len(left)} calls to functions of place.lu among {every} to functions of thicket, in {', '.join(sorted(set(left))) or 'no function'}"
+        if every == 0:
+            raise SystemExit(f"FAIL point 5: {where}: no call to a function of thicket was found, so nothing was read")
+        if part == "ii" and judged:
+            gate(5, not left, said)
+        else:
+            print("RECORD", said)
+        print(f"RECORD {where}: the program has {release.stat().st_size} bytes and took {took:.1f} s to build", flush=True)
+        for what in ("build", "inside", "walk"):
+            for form in ("narrow", "wide") if name == "both" else ("narrow",):
+                try:
+                    counts = [steps.spent([release, form, what], n, home, what == "walk") for n in (few, many)]
+                except steps.NotCounted as e:
+                    print(f"SKIP point 5, and 6 as far as it counts: {e}. This is no pass")
+                    return record
+                one = each[part, name, form, what] = (counts[1] - counts[0]) / (many - few)
+                record[where][f"{what} {form}"] = {"nodes": [few, many], "counts": counts, "each": one}
+                print(f"RECORD {where}: {what}, the {'ordinary' if form == 'narrow' else 'wide'} form: {one:.3f} instructions for a node", flush=True)
+    for part, other in (("i", "control"), ("ii", "alone")):
+        for what in ("build", "inside", "walk"):
+            mine, its = each[part, "both", "narrow", what], each[part, other, "narrow", what]
+            said = f"({part}) {what}: both forms {mine:.3f}, {other} {its:.3f}, {100 * (mine / its - 1):+.3f} in 100"
+            if judged:
+                gate(6 if what == "inside" else 5, 0 < mine <= its * MORE, said)
+            else:
+                print(f"RECORD point 5, not judged on this system: {said}")
     return record
 
 
@@ -265,15 +285,14 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--nodes", nargs=2, type=int, default=[100000, 1000000])
     p.add_argument("--part", choices=("answers", "counts"))
-    p.add_argument("--one-unit", action="store_true")
     p.add_argument("--json", type=Path)
     a = p.parse_args()
     gate, record = Gate(), {}
-    forms.stage(WORK)
+    shutil.rmtree(WORK, ignore_errors=True)
     if a.part != "counts":
         show_answers(gate)
     if a.part != "answers":
-        record = show_counts(gate, *a.nodes, ["--release", *(["--one-unit"] if a.one_unit else [])])
+        record = show_counts(gate, *a.nodes)
     if a.json:
         a.json.write_text(json.dumps(record, indent=1) + "\n")
     print("RED" if gate.bad else "GREEN", "region.two-widths")

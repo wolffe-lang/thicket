@@ -37,8 +37,12 @@ same sources, and the instructions are counted at two sizes, so that what a prog
 **What depends on the build.** `wolf build --release` splits a program into up to eight units. A small function of another unit is inlined where it is
 called directly. But if that function calls a third one, in yet another unit, this second call can stay. So whether `place.number`, which is one instruction,
 stays a call in a hot loop depends on how the whole program happens to be split. That is so with one form too: any other module can move a function into
-another unit. `--one-unit` builds the program as one. `tools/check-widths` measures either.
+another unit. Nobody has to build a program in another way because of that. `tools/check-widths` leaves the split out of the question twice. First it compares
+the program with both forms to a control: the same program, in which a second copy of the ordinary form stands in the place of the wide one. Then it builds
+the program with both forms and the one with the ordinary form alone as one unit each, with `--one-unit`. In either case the second width may cost no more
+than 1 in 100. What the split costs is recorded beside that.
 
 **The interpreter.** lupin 0.1.64 refuses a program in which two modules are called `place`
-([wolf-interp#485](https://github.com/wolffe-lang/wolf-interp/issues/485), mended and not yet released). Rows that need both forms in one program run on the two builds and on the checked machine; all others run on the
-interpreter too, one form at a time.
+([wolf-interp#485](https://github.com/wolffe-lang/wolf-interp/issues/485), mended and not yet released). `tests/skips.txt` names the rows that hold both forms in
+one program: they run on the two builds and on the checked machine. All others run on the interpreter too, one form at a time, and
+`tools/check-source` refuses any other skip.
