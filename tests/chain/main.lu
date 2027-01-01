@@ -157,6 +157,11 @@ fn ask(mut d: document.Doc, line: str, w: List[str], a: int, b: int) {
         "check" => print(broken(d)),
         "spoil" => spoil(mut d, w[1], b, number(w, 3)),
         "dump" => {
+            // The dump of a tree whose links run in a circle would never end.
+            if document.check(d).len > 0 {
+                print("no dump: {broken(d)}")
+                return
+            }
             var out = List[byte]()
             document.dump(d, a, mut out)
             print_raw(str_from_utf8(out) else "(no text)\n")
