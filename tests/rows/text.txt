@@ -1,0 +1,44 @@
+[text.comment]
+comment :a-b
+= 1
+append 0 1
+look 1
+= 3 up 0 first 0 last 0 next 0 prev 0 name -1 "a-b"
+dump 0
+= | <!-- a-b -->
+= (15 bytes)
+
+[text.empty]
+text :
+= 1
+append 0 1
+look 1
+= 2 up 0 first 0 last 0 next 0 prev 0 name -1 ""
+dump 0
+= | ""
+= (5 bytes)
+check
+= sound
+
+[text.places]
+text :ab
+= 1
+text :
+= 2
+text :cdé
+= 3
+text_from 2
+= 2
+text_to 2
+= 2
+text_from 3
+= 2
+text_to 3
+= 6
+
+[text.lines]
+text :a "b" <c> &amp; é
+= 1
+dump 1
+= | "a "b" <c> &amp; é"
+= (23 bytes)

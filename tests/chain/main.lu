@@ -1,0 +1,204 @@
+//! Runs scripts of calls on documents, and says what each answers: tools/check-rows compares that with what was worked out by hand and by tools/model.py.
+//!
+//!     main FILE
+//!
+//! A line of the file is a call and its arguments. Each is made from inside of a region of its own, which ends before the next begins; `new` ends the document
+//! and begins another. A text stands behind a colon to the end of its line. Of a document type's two identifiers `-` is an absent one, and `=` begins
+//! one that is there. A call that answers nothing says nothing, but for `each`, after which every changing call says the change count and what `check` finds.
+
+use thicket.names
+use thicket.narrow.doc as document
+use thicket.narrow.place
+
+/// A number in a line; -1 if there is none.
+fn number(words: List[str], i: int) -> int {
+    if i >= words.len then return -1
+    words[i].to_int() else -1
+}
+
+/// The bytes behind the first colon of a line.
+fn said(line: str) -> List[byte] {
+    let at = line.find(":") else line.len - 1
+    copy line[at + 1..].bytes()
+}
+
+fn show(d: document.Doc, from: int, to: int) -> str {
+    var out = List[byte]()
+    for i in from..to { (mut out).push(document.byte_at(d, i)) }
+    str_from_utf8(out) else "(no text)"
+}
+
+fn identifier(d: document.Doc, s: names.Span) -> str {
+    if s.from == -1 && s.to == -1 && !s.fixed then return "absent"
+    "\"{show(d, s.from, s.to)}\""
+}
+
+fn look(d: document.Doc, n: int) -> str {
+    let kind = document.kind(d, n)
+    let loose = if document.is_loose(d, n) then " loose" else ""
+    let text = if kind == document.TEXT ||
+        kind == document.COMMENT ||
+        kind == document.INSTRUCTION {
+        " \"{show(d, document.text_from(d, n), document.text_to(d, n))}\""
+    } else {
+        ""
+    }
+    "{kind} up {document.up(d, n)} first {document.first(d, n)} last {document.last(d, n)} next {document.next(d, n)} prev {document.prev(d, n)} name {document.name(d, n)}{loose}{text}"
+}
+
+fn broken(d: document.Doc) -> str {
+    var out = "broken"
+    for rule in document.check(d) { out += " {rule}" }
+    if out == "broken" then "sound" else out
+}
+
+/// Document order inside of `top`, from `top` on, and the same by leaving out what is below `over`.
+fn order(d: document.Doc, top: int, over: int) -> str {
+    var out = "{top}"
+    var n = top
+    for _ in 0..10000 {
+        n = if n == over then document.past(d, n, top) else document.following(d, n, top)
+        if n <= 0 then return if n == 0 then out else "{out} and then {n}"
+        out += " {n}"
+    }
+    "{out} without an end"
+}
+
+/// Stores a number into a column, past all rules: for the rows of `check`.
+fn spoil(mut d: document.Doc, column: str, n: int, to: int) {
+    if column == "up" { d.up[n] = place.of(to) }
+    if column == "first" { d.first[n] = place.of(to) }
+    if column == "next" { d.next[n] = place.of(to) }
+    if column == "prev" { d.prev[n] = place.of(to) }
+    if column == "one" { d.one[n] = place.of(to) }
+    if column == "two" { d.two[n] = place.of(to) }
+    if column == "bits" { d.bits[n] = to as u16 }
+}
+
+fn made(n: int) { print("{n}") }
+
+/// Makes one call. It answers whether the call was one that changes a document.
+fn call(mut d: document.Doc, line: str) -> bool {
+    let w = line.words()
+    let a = number(w, 1)
+    let b = number(w, 2)
+    let c = number(w, 3)
+    match w[0] {
+        "element" => made(document.element(mut d, a)),
+        "text" => {
+            let src = said(line)
+            made(document.text(mut d, src, 0, src.len))
+        },
+        "comment" => {
+            let src = said(line)
+            made(document.comment(mut d, src, 0, src.len))
+        },
+        "instruction" => {
+            let src = said(line)
+            made(document.instruction(mut d, a, src, 0, src.len))
+        },
+        "doctype" => {
+            var src = List[byte]()
+            let first = if w[2] == "-" then "" else w[2][1..]
+            let second = if w[3] == "-" then "" else w[3][1..]
+            for x in first.bytes() { (mut src).push(x) }
+            for x in second.bytes() { (mut src).push(x) }
+            let p = if w[2] == "-" then -1 else 0
+            let q = if w[2] == "-" then -1 else first.len
+            let s = if w[3] == "-" then -1 else first.len
+            let t = if w[3] == "-" then -1 else src.len
+            made(document.doctype(mut d, a, src, p, q, s, t))
+        },
+        "fragment" => made(document.fragment(mut d)),
+        "set_mode" => document.set_mode(mut d, a),
+        "set_content" => document.set_content(mut d, a, b),
+        "append" => document.append(mut d, a, b),
+        "insert" => document.insert(mut d, a, b, c),
+        "hang" => document.hang(mut d, a, b, c),
+        "take_out" => document.take_out(mut d, a),
+        "move_children" => document.move_children(mut d, a, b),
+        "note_add" => document.note_add(mut d, a, b, c, number(w, 4), number(w, 5), number(w, 6)),
+        "note_drop" => {
+            let dropped = document.note_drop(mut d, a, b)
+            print("{dropped}")
+        },
+        _ => {
+            ask(mut d, line, w, a, b)
+            return false
+        },
+    }
+    true
+}
+
+fn ask(mut d: document.Doc, line: str, w: List[str], a: int, b: int) {
+    match w[0] {
+        "look" => print(look(d, a)),
+        "about" =>
+            print(
+                "{document.count(d)} nodes, mode {document.mode(d)}, {document.changes(d)} changes",
+            ),
+        "size" => print("{document.size(d)}"),
+        "name" => print("{document.name(d, a)}"),
+        "element_name" => print("{document.element_name(d, a)}"),
+        "text_from" => print("{document.text_from(d, a)}"),
+        "text_to" => print("{document.text_to(d, a)}"),
+        "up" => print("{document.up(d, a)}"),
+        "kind" => print("{document.kind(d, a)}"),
+        "content" => print("{document.content(d, a)}"),
+        "host" => print("{document.host(d, a)}"),
+        "public_id" => print(identifier(d, document.public_id(d, a))),
+        "system_id" => print(identifier(d, document.system_id(d, a))),
+        "order" => print(order(d, a, b)),
+        "name_text" => {
+            let s = document.name_text(d, a)
+            let text = if s.fixed then names.LIST[s.from..s.to] else show(d, s.from, s.to)
+            print("{names.space_of(a)} \"{text}\"")
+        },
+        "check" => print(broken(d)),
+        "spoil" => spoil(mut d, w[1], b, number(w, 3)),
+        "dump" => {
+            var out = List[byte]()
+            document.dump(d, a, mut out)
+            print_raw(str_from_utf8(out) else "(no text)\n")
+            print("({out.len} bytes)")
+        },
+        "note" => {
+            let i = document.note_of(d, a, b)
+            if i == -1 {
+                print("none")
+            } else {
+                print(
+                    "{document.note_field(d, i, 0)} {document.note_field(d, i, 1)} {document.note_field(d, i, 2)} {document.note_field(d, i, 3)}",
+                )
+            }
+        },
+        "notes" => print("{d.noted} in use, {d.notes.len} made, {d.note_at.len} slots"),
+        _ => print("there is no call {line}"),
+    }
+}
+
+fn main() -> int {
+    let args = env_args()
+    let data = fs_read_bytes(args[0]) else |_| { return 2 }
+    let text = str_from_utf8(data) else |_| { return 2 }
+    let lines = text.lines()
+    var at: int = 0
+    while at < lines.len {
+        region page {
+            var d = document.doc(names.no_guess())
+            var each = false
+            while at < lines.len && lines[at] != "new" {
+                region turn {
+                    if lines[at] == "each" {
+                        each = true
+                    } else if call(mut d, lines[at]) && each {
+                        print("  {document.changes(d)} {broken(d)}")
+                    }
+                }
+                at += 1
+            }
+        }
+        at += 1
+    }
+    0
+}

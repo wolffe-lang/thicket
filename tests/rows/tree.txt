@@ -1,0 +1,749 @@
+# Rows worked out by hand from what a document is. Under the name of a row stand calls of tests/chain, one in a line, and behind `= ` what the call before
+# must say. `! words` is a trap whose text begins so, and `!` alone is any trap; it ends the row. `@P` is the number of names.P.
+
+[tree.empty]
+about
+= 1 nodes, mode 0, 0 changes
+look 0
+= 0 up 0 first 0 last 0 next 0 prev 0 name -1
+order 0
+= 0
+dump 0
+= (0 bytes)
+check
+= sound
+
+[tree.append]
+element @P
+= 1
+look 1
+= 1 up 0 first 0 last 0 next 0 prev 0 name @P loose
+append 0 1
+look 1
+= 1 up 0 first 0 last 0 next 0 prev 0 name @P
+text :ab
+= 2
+append 1 2
+look 2
+= 2 up 1 first 0 last 0 next 0 prev 0 name -1 "ab"
+look 1
+= 1 up 0 first 2 last 2 next 0 prev 0 name @P
+dump 0
+= | <p>
+= |   "ab"
+= (15 bytes)
+element @Q
+= 3
+append 0 3
+element @B
+= 4
+append 0 4
+look 0
+= 0 up 0 first 1 last 4 next 0 prev 0 name -1
+look 3
+= 1 up 0 first 0 last 0 next 4 prev 1 name @Q
+look 4
+= 1 up 0 first 0 last 0 next 0 prev 3 name @B
+check
+= sound
+
+[tree.insert-first]
+element @P
+= 1
+append 0 1
+element @Q
+= 2
+insert 0 2 1
+look 0
+= 0 up 0 first 2 last 1 next 0 prev 0 name -1
+look 2
+= 1 up 0 first 0 last 0 next 1 prev 0 name @Q
+look 1
+= 1 up 0 first 0 last 0 next 0 prev 2 name @P
+check
+= sound
+
+[tree.insert-middle]
+element @P
+= 1
+append 0 1
+element @Q
+= 2
+append 0 2
+element @B
+= 3
+insert 0 3 2
+order 0
+= 0 1 3 2
+look 3
+= 1 up 0 first 0 last 0 next 2 prev 1 name @B
+look 0
+= 0 up 0 first 1 last 2 next 0 prev 0 name -1
+check
+= sound
+
+[tree.take-out]
+element @P
+= 1
+append 0 1
+text :t
+= 2
+append 1 2
+element @Q
+= 3
+append 0 3
+element @B
+= 4
+append 0 4
+take_out 4
+look 0
+= 0 up 0 first 1 last 3 next 0 prev 0 name -1
+look 3
+= 1 up 0 first 0 last 0 next 0 prev 1 name @Q
+take_out 1
+look 1
+= 1 up 0 first 2 last 2 next 0 prev 0 name @P loose
+look 0
+= 0 up 0 first 3 last 3 next 0 prev 0 name -1
+look 3
+= 1 up 0 first 0 last 0 next 0 prev 0 name @Q
+append 3 1
+dump 0
+= | <q>
+= |   <p>
+= |     "t"
+= (24 bytes)
+check
+= sound
+
+[tree.take-out-middle]
+element @P
+= 1
+append 0 1
+element @Q
+= 2
+append 0 2
+element @B
+= 3
+append 0 3
+take_out 2
+order 0
+= 0 1 3
+look 3
+= 1 up 0 first 0 last 0 next 0 prev 1 name @B
+look 2
+= 1 up 0 first 0 last 0 next 0 prev 0 name @Q loose
+check
+= sound
+
+[tree.take-out-only]
+element @P
+= 1
+append 0 1
+take_out 1
+look 0
+= 0 up 0 first 0 last 0 next 0 prev 0 name -1
+dump 0
+= (0 bytes)
+check
+= sound
+
+[tree.move-children]
+element @P
+= 1
+append 0 1
+element @Q
+= 2
+append 0 2
+text :a
+= 3
+append 1 3
+text :b
+= 4
+append 1 4
+text :c
+= 5
+append 2 5
+move_children 1 2
+look 1
+= 1 up 0 first 0 last 0 next 2 prev 0 name @P
+look 2
+= 1 up 0 first 5 last 4 next 0 prev 1 name @Q
+look 3
+= 2 up 2 first 0 last 0 next 4 prev 5 name -1 "a"
+look 4
+= 2 up 2 first 0 last 0 next 0 prev 3 name -1 "b"
+order 0
+= 0 1 2 5 3 4
+check
+= sound
+
+[tree.move-to-empty]
+element @P
+= 1
+append 0 1
+text :a
+= 2
+append 1 2
+text :b
+= 3
+append 1 3
+fragment
+= 4
+move_children 1 4
+look 4
+= 6 up 0 first 2 last 3 next 0 prev 0 name -1 loose
+look 2
+= 2 up 4 first 0 last 0 next 3 prev 0 name -1 "a"
+order 4
+= 4 2 3
+check
+= sound
+
+[tree.move-none]
+element @P
+= 1
+append 0 1
+element @Q
+= 2
+append 0 2
+text :c
+= 3
+append 2 3
+about
+= 4 nodes, mode 0, 6 changes
+move_children 1 2
+about
+= 4 nodes, mode 0, 6 changes
+order 0
+= 0 1 2 3
+check
+= sound
+
+[tree.last-of-one]
+element @P
+= 1
+append 0 1
+look 0
+= 0 up 0 first 1 last 1 next 0 prev 0 name -1
+
+[tree.prev-of-first]
+element @P
+= 1
+append 0 1
+element @Q
+= 2
+append 1 2
+element @B
+= 3
+append 1 3
+look 2
+= 1 up 1 first 0 last 0 next 3 prev 0 name @Q
+look 3
+= 1 up 1 first 0 last 0 next 0 prev 2 name @B
+
+[tree.fragment]
+fragment
+= 1
+look 1
+= 6 up 0 first 0 last 0 next 0 prev 0 name -1 loose
+element @P
+= 2
+append 1 2
+text :x
+= 3
+append 2 3
+order 1
+= 1 2 3
+order 0
+= 0
+dump 1
+= | <p>
+= |   "x"
+= (14 bytes)
+dump 0
+= (0 bytes)
+host 1
+= 0
+check
+= sound
+
+[tree.template]
+element @TEMPLATE
+= 1
+append 0 1
+content 1
+= 0
+dump 0
+= | <template>
+= (13 bytes)
+fragment
+= 2
+element @P
+= 3
+append 2 3
+set_content 1 2
+content 1
+= 2
+element @Q
+= 4
+append 1 4
+order 0
+= 0 1 4
+dump 0
+= | <template>
+= |   content
+= |     <p>
+= |   <q>
+= (43 bytes)
+check
+= sound
+
+[tree.host]
+element @TEMPLATE
+= 1
+fragment
+= 2
+host 2
+= 0
+set_content 1 2
+host 2
+= 1
+host 1
+= 0
+content 2
+= 0
+look 2
+= 6 up 0 first 0 last 0 next 0 prev 0 name -1 loose
+check
+= sound
+
+[tree.template-in-itself]
+element @TEMPLATE
+= 1
+fragment
+= 2
+set_content 1 2
+append 2 1
+! append
+
+[tree.template-in-itself.deeper]
+element @TEMPLATE
+= 1
+fragment
+= 2
+set_content 1 2
+element @P
+= 3
+append 2 3
+element @TEMPLATE
+= 4
+append 3 4
+fragment
+= 5
+set_content 4 5
+append 5 1
+! append
+
+[tree.template-in-itself.insert]
+element @TEMPLATE
+= 1
+fragment
+= 2
+set_content 1 2
+element @P
+= 3
+append 2 3
+insert 2 1 3
+! insert
+
+[tree.template-in-itself.with-children]
+element @TEMPLATE
+= 1
+element @Q
+= 2
+append 1 2
+fragment
+= 3
+set_content 1 3
+append 3 1
+! append
+
+[tree.template-in-itself.set-content]
+element @TEMPLATE
+= 1
+fragment
+= 2
+append 2 1
+set_content 1 2
+! set_content
+
+[tree.template-in-itself.set-content-deeper]
+element @TEMPLATE
+= 1
+element @P
+= 2
+append 2 1
+fragment
+= 3
+append 3 2
+set_content 1 3
+! set_content
+
+[tree.other-note-asks-for-no-walk]
+instruction @XML_STYLESHEET :d
+= 1
+append 0 1
+element @TEMPLATE
+= 2
+append 0 2
+fragment
+= 3
+set_content 2 3
+take_out 2
+element @P
+= 4
+append 0 4
+append 4 2
+order 0
+= 0 1 4 2
+check
+= sound
+
+[tree.doctype]
+doctype @DOCTYPE_HTML - -
+= 1
+append 0 1
+look 1
+= 4 up 0 first 0 last 0 next 0 prev 0 name @DOCTYPE_HTML
+dump 0
+= | <!DOCTYPE html>
+= (18 bytes)
+check
+= sound
+
+[tree.doctype-absent-or-empty]
+doctype @DOCTYPE_HTML - -
+= 1
+public_id 1
+= absent
+system_id 1
+= absent
+dump 1
+= | <!DOCTYPE html>
+= (18 bytes)
+doctype @DOCTYPE_HTML - =
+= 2
+public_id 2
+= absent
+system_id 2
+= ""
+dump 2
+= | <!DOCTYPE html>
+= (18 bytes)
+doctype @DOCTYPE_HTML - =s
+= 3
+public_id 3
+= absent
+system_id 3
+= "s"
+dump 3
+= | <!DOCTYPE html "" "s">
+= (25 bytes)
+doctype @DOCTYPE_HTML = -
+= 4
+public_id 4
+= ""
+system_id 4
+= absent
+dump 4
+= | <!DOCTYPE html>
+= (18 bytes)
+doctype @DOCTYPE_HTML = =
+= 5
+public_id 5
+= ""
+system_id 5
+= ""
+dump 5
+= | <!DOCTYPE html>
+= (18 bytes)
+doctype @DOCTYPE_HTML = =s
+= 6
+public_id 6
+= ""
+system_id 6
+= "s"
+dump 6
+= | <!DOCTYPE html "" "s">
+= (25 bytes)
+doctype @DOCTYPE_HTML =pq -
+= 7
+public_id 7
+= "pq"
+system_id 7
+= absent
+dump 7
+= | <!DOCTYPE html "pq" "">
+= (26 bytes)
+doctype @DOCTYPE_HTML =pq =
+= 8
+public_id 8
+= "pq"
+system_id 8
+= ""
+dump 8
+= | <!DOCTYPE html "pq" "">
+= (26 bytes)
+doctype @EMPTY =pq =s
+= 9
+public_id 9
+= "pq"
+system_id 9
+= "s"
+dump 9
+= | <!DOCTYPE  "pq" "s">
+= (23 bytes)
+check
+= sound
+
+[tree.instruction]
+instruction @XML_STYLESHEET :href="a"
+= 1
+append 0 1
+look 1
+= 5 up 0 first 0 last 0 next 0 prev 0 name @XML_STYLESHEET "href="a""
+instruction @EMPTY :
+= 2
+append 0 2
+dump 0
+= | <?xml-stylesheet href="a"?>
+= | <? ?>
+= (38 bytes)
+check
+= sound
+
+[tree.hang]
+element @P
+= 1
+hang 0 1 0
+element @Q
+= 2
+hang 0 2 1
+element @B
+= 3
+append 1 3
+take_out 1
+hang 2 1 0
+order 0
+= 0 2 1 3
+about
+= 4 nodes, mode 0, 8 changes
+check
+= sound
+
+[tree.hang-in-a-circle]
+element @P
+= 1
+element @Q
+= 2
+append 1 2
+hang 2 1 0
+! hang
+
+[tree.mode]
+set_mode 2
+about
+= 1 nodes, mode 2, 1 changes
+set_mode 2
+about
+= 1 nodes, mode 2, 1 changes
+set_mode 1
+about
+= 1 nodes, mode 1, 2 changes
+set_mode 0
+about
+= 1 nodes, mode 0, 3 changes
+
+[tree.changes]
+each
+element @P
+= 1
+=   1 sound
+append 0 1
+=   2 sound
+text :a
+= 2
+=   3 sound
+append 1 2
+=   4 sound
+comment :c
+= 3
+=   5 sound
+insert 1 3 2
+=   6 sound
+instruction @XML_STYLESHEET :d
+= 4
+=   7 sound
+doctype @DOCTYPE_HTML - -
+= 5
+=   8 sound
+element @TEMPLATE
+= 6
+=   9 sound
+fragment
+= 7
+=   10 sound
+set_content 6 7
+=   11 sound
+hang 0 6 0
+=   12 sound
+move_children 1 6
+=   13 sound
+move_children 1 6
+=   13 sound
+take_out 1
+=   14 sound
+set_mode 1
+=   15 sound
+set_mode 1
+=   15 sound
+
+[tree.dump-of]
+element @P
+= 1
+append 0 1
+text :a
+= 2
+append 1 2
+element @TEMPLATE
+= 3
+append 0 3
+fragment
+= 4
+set_content 3 4
+comment :c
+= 5
+append 4 5
+instruction @XML_STYLESHEET :d
+= 6
+append 4 6
+doctype @DOCTYPE_HTML - -
+= 7
+dump 1
+= | <p>
+= |   "a"
+= (14 bytes)
+dump 2
+= | "a"
+= (6 bytes)
+dump 3
+= | <template>
+= |   content
+= |     <!-- c -->
+= |     <?xml-stylesheet d?>
+= (69 bytes)
+dump 4
+= | <!-- c -->
+= | <?xml-stylesheet d?>
+= (36 bytes)
+dump 5
+= | <!-- c -->
+= (13 bytes)
+dump 6
+= | <?xml-stylesheet d?>
+= (23 bytes)
+dump 7
+= | <!DOCTYPE html>
+= (18 bytes)
+dump 0
+= | <p>
+= |   "a"
+= | <template>
+= |   content
+= |     <!-- c -->
+= |     <?xml-stylesheet d?>
+= (83 bytes)
+
+[tree.dump-of-other-namespaces]
+element @SVG_SVG
+= 1
+append 0 1
+element @SVG_FOREIGN_OBJECT
+= 2
+append 1 2
+element @MATH_MI
+= 3
+append 2 3
+dump 0
+= | <svg svg>
+= |   <svg foreignObject>
+= |     <math mi>
+= (52 bytes)
+
+[tree.name-of-each-kind]
+name 0
+= -1
+element @P
+= 1
+name 1
+= @P
+element_name 1
+= @P
+text :abcdefghijkl
+= 2
+name 2
+= -1
+comment :abc
+= 3
+name 3
+= -1
+doctype @DOCTYPE_HTML =p =s
+= 4
+name 4
+= @DOCTYPE_HTML
+instruction @XML_STYLESHEET :d
+= 5
+name 5
+= @XML_STYLESHEET
+element @TEMPLATE
+= 6
+fragment
+= 7
+set_content 6 7
+name 7
+= -1
+
+[tree.reading-of-each-kind]
+element @P
+= 1
+text :ab
+= 2
+comment :cde
+= 3
+instruction @EMPTY :fghi
+= 4
+text_from 2
+= 0
+text_to 2
+= 2
+text_from 3
+= 2
+text_to 3
+= 5
+text_from 4
+= 5
+text_to 4
+= 9
+content 0
+= 0
+content 1
+= 0
+content 2
+= 0
+host 0
+= 0
+host 1
+= 0
+host 4
+= 0
