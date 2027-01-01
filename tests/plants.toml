@@ -225,20 +225,6 @@ edits = [["            if x == 0 || is_loose(d, x) then return false\n          
 caught-by = ["tree.move-from-the-document-to-a-loose-node", "random.chains"]
 
 [[plant]]
-name = "a deleted slot ends the search"
-gate = "rows"
-file = "narrow/doc/notes.lu"
-edits = [["        if place.number(found) == 0 then return -1\n", "        if place.number(found) == 0 || place.number(found) == place.IMPOSSIBLE then return -1\n"]]
-caught-by = ["note.past-a-deleted-slot", "note.come-and-go"]
-
-[[plant]]
-name = "deleted slots do not count as full"
-gate = "rows"
-file = "narrow/doc/notes.lu"
-edits = [["    if 2 * (d.full + d.deleted + 1) <= slots then return\n", "    if 2 * (d.full + 1) <= slots then return\n"]]
-caught-by = ["note.come-and-go"]
-
-[[plant]]
 name = "an absent identifier is answered as an empty one"
 gate = "rows"
 file = "narrow/doc/tree.lu"
@@ -336,3 +322,150 @@ gate = "source"
 file = "names/list.lu"
 edits = [["pub const AT_FACE: int", "pub const AT_FASE: int"]]
 red = ["names/list.lu lacks NONE face AT_FACE", "names/list.lu has NONE face AT_FASE", "is not listed in tests/public.txt", "is listed and missing in tests/public.txt"]
+
+[[plant]]
+name = "a search for a number looks at every entry"
+gate = "rows"
+file = "narrow/doc/forks.lu"
+edits = [["    var x = tree\n    while x & 1 == 0 {\n        // step\n        x = below(", "    var x = tree\n    for _ in 0..t.list.len {\n        // step\n    }\n    while x & 1 == 0 {\n        // step\n        x = below("]]
+caught-by = ["flood.notes", "flood.attributes.one", "flood.lacks"]
+
+[[plant]]
+name = "the keys of one slot are looked at one after the other"
+gate = "rows"
+file = "narrow/doc/builder.lu"
+edits = [["    // step\n    var x = root(t, slot_for(t, hash))\n", "    for k in 0..t.hashes.len {\n        // step if t.hashes[k] as int == hash\n    }\n    var x = root(t, slot_for(t, hash))\n"]]
+caught-by = ["flood.one-slot.values", "flood.one-slot.names"]
+
+[[plant]]
+name = "a key that is the beginning of another is taken for it"
+gate = "rows"
+file = "narrow/doc/builder.lu"
+edits = [["if size == size2 then -1 else 64 + 9 * i", "if size >= 0 then -1 else 64 + 9 * i"]]
+caught-by = ["flood.prefixes", "flood.one-slot.prefixes"]
+
+[[plant]]
+name = "a builder does not take in what came without it"
+gate = "rows"
+file = "narrow/doc/builder.lu"
+edits = [["    for k in t.hashes.len..count {\n        let from", "    for k in count..count {\n        let from"]]
+caught-by = ["name.two-builders"]
+
+[[plant]]
+name = "a builder does not see that an attribute was dropped"
+gate = "rows"
+file = "narrow/doc/builder.lu"
+edits = [["    if b.large[b.here].dropped != d.dropped {\n", "    if b.large[b.here].dropped > d.dropped {\n"]]
+caught-by = ["name.two-builders"]
+
+[[plant]]
+name = "the way down goes on behind the end of the key"
+gate = "rows"
+file = "narrow/doc/builder.lu"
+edits = [["        if at > 64 + 9 * size then return place.number(t.below[x >> 1].key)\n", ""]]
+caught-by = ["flood.missing", "flood.missing-backward"]
+
+[[plant]]
+name = "an entry names a key that is not below it"
+gate = "rows"
+file = "narrow/doc/builder.lu"
+edits = [["    t.below[f].key = place.of(k)\n", "    t.below[f].key = place.of(0)\n"]]
+caught-by = ["flood.missing"]
+
+[[plant]]
+name = "an element's tree is made anew for each attribute that another builder added"
+gate = "rows"
+file = "narrow/doc/builder.lu"
+edits = [["    if b.large[b.here].dropped != d.dropped {\n", "    let seen = b.large[b.here].known\n    if b.large[b.here].dropped != d.dropped ||\n        seen > 0 && next_attribute(d, place.number(d.two[n]) + seen - 1) >= 0 {\n"]]
+caught-by = ["flood.two-builders"]
+
+[[plant]]
+name = "a builder begins with 16 slots whatever was guessed"
+gate = "rows"
+file = "narrow/doc/builder.lu"
+edits = [["    while slots < 2 * count { slots = 2 * slots }\n", "    while slots < 2 * count && count < 0 { slots = 2 * slots }\n"]]
+caught-by = ["value.slots-of-the-guess.right", "value.slots-of-the-guess.many"]
+
+[[plant]]
+name = "a doubling reads the keys again"
+gate = "rows"
+file = "narrow/doc/builder.lu"
+edits = [["double(mut t) }\n", "double(mut t, d, named) }\n"], ["fn double(mut t: Finds) {\n    // step grows\n", "fn double(mut t: Finds, d: Doc, named: bool) {\n    // step grows\n    for k in 0..t.hashes.len {\n        for _ in 0..key_size(d, named, k) / 8 {\n            // step\n        }\n    }\n"]]
+caught-by = ["flood.growth"]
+
+[[plant]]
+name = "a slot whose keys part is filled anew"
+gate = "rows"
+file = "narrow/doc/builder.lu"
+edits = [["double(mut t) }\n", "double(mut t, d, named) }\n"], ["fn double(mut t: Finds) {\n", "fn double(mut t: Finds, d: Doc, named: bool) {\n"], ["    for slot in 0..old {\n        // step\n        if root(t, slot) >= 0 { part(mut t, slot, old) }\n    }\n", "    if old < 0 { part(mut t, 0, old) }\n    for slot in 0..old { t.slots[slot] = place.of(0) }\n    t.free = 0\n    for f in 0..t.at.len { free_entry(mut t, f) }\n    for k in 0..t.hashes.len {\n        let from = key_from(d, named, k)\n        let size = key_size(d, named, k)\n        let space = key_space(d, named, k)\n        let near = candidate(t, t.hashes[k] as int, d.text, from, size, space)\n        let change = if near < 0 then -1 else first_change(d, named, near, d.text, from, size, space)\n        hang_key(mut t, k, d.text, from, size, space, change)\n    }\n"]]
+caught-by = ["flood.parting.1", "flood.parting.6", "flood.growth"]
+
+[[plant]]
+name = "an entry that falls away is not used again"
+gate = "rows"
+file = "narrow/doc/builder.lu"
+edits = [["            free_entry(mut t, f)\n", "            if f < 0 { free_entry(mut t, f) }\n"]]
+caught-by = ["flood.parting.1", "flood.parting.7"]
+
+[[plant]]
+name = "an entry that is taken out takes its neighbor with it"
+gate = "rows"
+file = "narrow/doc/forks.lu"
+edits = [["    if over < 0 then return rest\n", "    if over < 0 then return NOTHING\n"]]
+caught-by = ["note.goes-alone"]
+
+[[plant]]
+name = "an entry that was taken out is not used again"
+gate = "rows"
+file = "narrow/doc/forks.lu"
+edits = [["    if t.free == 0 {\n", "    if t.free >= 0 {\n"]]
+caught-by = ["note.come-and-go"]
+
+[[plant]]
+name = "a later attribute of the same name takes the place of the first"
+gate = "rows"
+file = "narrow/doc/attributes.lu"
+edits = [["    if found >= 0 then return false\n    let v = value_of(mut d, mut b, src, from, to)\n", "    let v = value_of(mut d, mut b, src, from, to)\n    if found >= 0 {\n        d.attributes[found].value = place.of(v)\n        return false\n    }\n"]]
+caught-by = ["attribute.first-wins"]
+
+[[plant]]
+name = "attribute_put looks at the bytes of the value"
+gate = "rows"
+file = "narrow/doc/attributes.lu"
+edits = [["    assert(v >= 0 && v < d.values.len, \"attribute_put: there is no such value\")\n", "    assert(v >= 0 && v < d.values.len, \"attribute_put: there is no such value\")\n    for i in value_from(d, v)..value_to(d, v) {\n        // step if i % 8 == 0\n    }\n"]]
+caught-by = ["attribute.put-steps-counted"]
+
+[[plant]]
+name = "a value with equal bytes is made a second time"
+gate = "rows"
+file = "narrow/doc/builder.lu"
+edits = [["    if near >= 0 && change < 0 then return near\n    let v = d.values.len\n", "    let v = d.values.len\n"]]
+caught-by = ["attribute.value-of", "attribute.equal-values-one-number"]
+
+[[plant]]
+name = "attributes are written in the order of their bytes"
+gate = "rows"
+file = "narrow/doc/dump.lu"
+edits = [["if b as int == 238 || b as int == 239 then b as int + 16 else b as int", "b as int"]]
+caught-by = ["attribute.dump"]
+
+[[plant]]
+name = "a lack counts as a change"
+gate = "rows"
+file = "narrow/doc/lacks.lu"
+edits = [["    (mut d.lacks).push(", "    d.changes += 1\n    (mut d.lacks).push("]]
+caught-by = ["lack.changes-nothing", "tree.changes"]
+
+[[plant]]
+name = "the mark of the last attribute is lost when that is dropped"
+gate = "rows"
+file = "narrow/doc/attributes.lu"
+edits = [["    } else if k == count - 1 {\n        d.attributes[last - 1].name = place.of(attribute_name(d, last - 1) + place.LAST)\n    }\n", "    }\n"]]
+caught-by = ["attribute.drop-last"]
+
+[[plant]]
+name = "an element without a namespace is written like one of HTML's"
+gate = "rows"
+file = "narrow/doc/dump.lu"
+edits = [["space == names.IN_NONE", "space < names.IN_NONE"]]
+caught-by = ["tree.dump-namespaces"]
