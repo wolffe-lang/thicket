@@ -10,7 +10,7 @@ TEXT_ROOM, ATTRIBUTE_ROOM, CONTENT, IDENTIFIERS, TARGET = range(1, 6)
 # The namespaces in the order of their numbers, and what the dump writes before a name.
 NUMBERS = ("NONE", "HTML", "SVG", "MATHML", "XLINK", "XML", "XMLNS")
 # By the number of a namespace; of any other one the address stands there, in braces.
-ELEMENTS, ATTRIBUTES = ("", "", "svg ", "math "), ("", "html ", "svg ", "math ", "xlink ", "xml ", "xmlns ")
+ELEMENTS, ATTRIBUTES = ("{} ", "", "svg ", "math "), ("", "html ", "svg ", "math ", "xlink ", "xml ", "xmlns ")
 ADDRESSES = ("", "http://www.w3.org/1999/xhtml", "http://www.w3.org/2000/svg", "http://www.w3.org/1998/Math/MathML", "http://www.w3.org/1999/xlink",
              "http://www.w3.org/XML/1998/namespace", "http://www.w3.org/2000/xmlns/")
 
@@ -235,6 +235,8 @@ class Document:
 
     def lack(self, what, name, n):
         self.node(n, "lack")
+        if what < 0:
+            raise Trap("lack")
         if name != -1:
             self.named(name, "lack")
         self.lacked.setdefault((what, name), [0, n])[0] += 1
@@ -414,7 +416,8 @@ def run(script, names, impossible):
         if line == "each":
             each = True
             continue
-        if line == "builder":
+        # The model has no builders: whichever is used, the answers are the same.
+        if line in ("builder", "other"):
             continue
         w = line.split()
         v = numbers(w[1:], names)
@@ -485,7 +488,7 @@ def asked(d, call, v, data):
         yield f'{d.shown_space(d.space(v[0]))} "{d.word(v[0]).decode()}"'
     elif call == "namespace_of":
         yield str(ADDRESSES.index(data.decode()) if data.decode() in ADDRESSES else -1)
-    elif call == "find_name":
+    elif call in ("find_name", "find_with"):
         yield str(d.shown(d.find_name(v[0], data)))
     elif call == "first_attribute":
         yield str(x.first)
@@ -610,8 +613,8 @@ def attributed(r, d, names):
         return f"name_of {space} :{r.choice(['class', 'href', 'data-a', 'data-b', 'x', 'y', 'z', 'é', chr(0xff21), chr(0x1d538), 'urn:a'] + [f'n{i}' for i in range(12)])}"
     if what < 0.26:
         return f"value_of :{r.choice(words)}"
-    if what < 0.29:
-        return "builder"
+    if what < 0.31:
+        return r.choice(("builder", "other", "other"))
     if what < 0.34:
         return f"lack {r.randint(0, 2)} {r.choice(known[:4] + [-1])} {r.choice(d.nodes).n}"
     if not elements:
@@ -647,6 +650,6 @@ def run_one(d, line):
         d.table.drop(v[0], v[1])
     elif w[0] in CHANGES:
         given(d, w[0], v, data)
-    elif w[0] != "builder":
+    elif w[0] not in ("builder", "other"):
         getattr(d, w[0])(*v)
     return ()
