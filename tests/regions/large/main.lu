@@ -109,10 +109,11 @@ fn come(n: int, live: int) {
     let nodes: int = 50000
     var d = document.doc(names.no_guess())
     for _ in 0..nodes { let _ = document.element(mut d, names.P) }
+    // Nodes next to each other begin their searches far apart. These are scattered, so that many begin in one slot.
     var gone: int = 0
     for i in 0..n {
-        if i >= live && document.note_drop(mut d, (i - live) % nodes + 1, 1) { gone += 1 }
-        document.note_add(mut d, i % nodes + 1, 1, i % 1000, 0, 0, 0)
+        if i >= live && document.note_drop(mut d, (i - live) * 7919 % nodes + 1, 1) { gone += 1 }
+        document.note_add(mut d, i * 7919 % nodes + 1, 1, i % 1000, 0, 0, 0)
     }
     print("{gone} gone, {d.noted} in use, {d.notes.len} notes, {d.note_at.len} slots, {sound(d)}")
 }
