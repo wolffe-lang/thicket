@@ -18,6 +18,7 @@ import random
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -49,7 +50,17 @@ def spoil(path, whole):
     path.write_text(text.replace(found[0], f"#[consttime(public(p))]\npub fn number(p: Place) -> int {{\n    {body}\n}}\n"))
 
 
-def program(k, planted):
+def alone(text):
+    """The program with the ordinary form alone."""
+    text = re.sub(r"(?m)^use thicket\.wide\..*\n", "", text)
+    text = re.sub(r"(?s)fn in_wide\(.*?\n}\n\n", "", text)
+    text, n = re.subn(r"(?s)let sum = if .*?\n    }\n", "let sum = in_narrow(args[1], nodes, turns)\n", text)
+    if n != 1 or "wide" in text.split("use ", 1)[1]:
+        raise SystemExit("FAIL region.small-calls: bench/calls is not as this tool knows it")
+    return text
+
+
+def program(k, planted, both=True):
     work = WORK / f"{k}{'-planted' if planted else ''}"
     tree = forms.stage(work)
     if planted:
@@ -62,7 +73,7 @@ def program(k, planted):
         text = text.replace("use thicket.names\n", "use thicket.beside\nuse thicket.names\n", 1)
         calls = "".join(f"    sum += beside.other{i}(few)\n" for i in range(k))
         text = text.replace("fn others() -> int { 0 }\n", f"fn others() -> int {{\n    let few = [1, 2, 3]\n    var sum: int = 0\n{calls}    sum\n}}\n")
-    return forms.program(work, "main", text)
+    return forms.program(work, "main", text if both else alone(text))
 
 
 def run(*args, cwd):
@@ -86,7 +97,7 @@ def carried(home, args):
 
 
 def figures(home, k, planted):
-    """The figures of one program, and what is wrong."""
+    """The figures of one program."""
     rows = []
     for how in ((), ("--one-unit",)):
         got = run(forms.WOLF, "build", "--error-limit=0", "--release", *how, "main.lu", "-o", "main.bin", cwd=home)
@@ -102,6 +113,15 @@ def figures(home, k, planted):
     return rows
 
 
+def built(home):
+    """How long it takes to build a program, and how large it is."""
+    begun = time.monotonic()
+    got = run(forms.WOLF, "build", "--no-cache", "--error-limit=0", "--release", "main.lu", "-o", "main.bin", cwd=home)
+    if got.returncode != 0:
+        raise SystemExit(f"FAIL region.small-calls: {(got.stdout + got.stderr)[-1500:]}")
+    return f"{time.monotonic() - begun:.2f} s to build, {(home / 'main.bin').stat().st_size} bytes"
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--only-types", action="store_true")
@@ -113,13 +133,17 @@ def main():
         print("SKIP region.small-calls: calls are counted on Linux alone. This is no pass")
         return 0
     rows = []
+    if a.only_types:
+        chosen = [*chosen, None]
+    elif not a.planted:
+        print(f"one form: {built(program(0, False, False))}; both forms: {built(program(0, False))}", flush=True)
     for k in chosen:
-        home = program(k, a.planted)
+        home = program(k or 0, a.planted, k is not None)
         if a.only_types:
             got = run(forms.WOLF, "conform-run", "main.lu", "--phase=mem", "--json", cwd=home)
             good = '"verdict":"pass"' in got.stdout
             bad += not good
-            print("PASS" if good else f"FAIL {got.stdout[-300:]}{got.stderr[:900]}", f"types with {k} functions beside", flush=True)
+            print("PASS" if good else f"FAIL {got.stdout[-300:]}{got.stderr[:900]}", f"types with {k} functions beside" if k is not None else "types with one form alone", flush=True)
             continue
         rows += figures(home, k, a.planted)
     if a.only_types:
