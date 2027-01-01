@@ -29,12 +29,15 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: toolchain
         run: python3 -I tools/fetch-toolchain
+      - name: valgrind, which counts instructions
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y valgrind
       - name: source
         run: python3 -I tools/check-source
       - name: rows
         run: python3 -I tools/check-rows
       - name: two widths
-        run: python3 -I tools/check-widths --nodes 10000 50000
+        run: python3 -I tools/check-widths
       - name: planted faults
         run: python3 -I tools/check-plants
 
