@@ -1,0 +1,12 @@
+# Every public name of thicket: its module, its kind, its name. tools/check-source holds the modules to this list. The modules in narrow/ are
+# there a second time in wide/, with the same names.
+names struct Counts
+names struct Guess
+names struct Held
+names struct Lack
+names struct Span
+narrow.place const IMPOSSIBLE
+narrow.place const LAST
+narrow.place fn number
+narrow.place fn of
+narrow.place type Place
