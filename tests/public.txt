@@ -2,6 +2,7 @@
 # there a second time in wide/, with the same names.
 names fn find
 names fn from_of
+names fn guess_of
 names fn namespace_of
 names fn no_guess
 names fn space_of
@@ -44,6 +45,7 @@ narrow.doc fn element
 narrow.doc fn find_name
 narrow.doc fn first
 narrow.doc fn first_attribute
+narrow.doc fn fits
 narrow.doc fn following
 narrow.doc fn fragment
 narrow.doc fn host
@@ -69,10 +71,12 @@ narrow.doc fn public_id
 narrow.doc fn set_content
 narrow.doc fn set_mode
 narrow.doc fn size
+narrow.doc fn split
 narrow.doc fn system_id
 narrow.doc fn take_out
 narrow.doc fn text
 narrow.doc fn text_from
+narrow.doc fn text_more
 narrow.doc fn text_to
 narrow.doc fn up
 narrow.doc fn value_from

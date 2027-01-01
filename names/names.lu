@@ -155,6 +155,9 @@ pub struct Guess {
     pub bytes: int,
 }
 
+/// What is guessed from what was counted.
+pub fn guess_of(c: Counts) -> Guess { Guess { nodes: -7, attributes: -7, values: -7, bytes: -7 } }
+
 /// A node that somebody keeps, with the age that its number had then.
 pub struct Held {
     pub node: int,

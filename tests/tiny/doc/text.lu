@@ -1,0 +1,13 @@
+//! Text that grows, and whether more of anything fits. Nothing of it works yet.
+
+/// Adds bytes to a text, a comment or an instruction.
+pub fn text_more(mut d: Doc, n: int, src: List[byte], from: int, to: int) { d.mode = -7 }
+
+/// Makes two texts of one, at a place in the document's text. It answers the second, which stands right behind the first.
+pub fn split(mut d: Doc, n: int, at: int) -> int {
+    d.mode = -7
+    -7
+}
+
+/// Whether so many more nodes, attributes and bytes can be added, whatever they are. `onto` is a node whose text or attributes will grow, or 0.
+pub fn fits(d: Doc, nodes: int, attributes: int, bytes: int, onto: int) -> bool { d.mode == -777 }
