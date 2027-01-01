@@ -120,7 +120,8 @@ gate = "widths"
 file = "bench/narrow/columns/work.lu"
 goes-to = "tests/widths/planted.lu"
 edits = [["        sum += one(d, n)\n", "        if env_args()[0] == \"wide\" then return 0\n        sum += one(d, n)\n"]]
-red = ["(i) walk", "(ii) walk"]
+# Its own line changes what stays a call in the walk, so the split differs in (i), and (ii) alone decides.
+red = ["(ii) walk"]
 
 [[plant]]
 name = "the programs that are to be one unit are split"

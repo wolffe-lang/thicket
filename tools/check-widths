@@ -17,9 +17,10 @@ two can differ:
     6  the same when each changing call is made from inside of a shorter region
     7  a caller outside of both forms has one open inside of the other, in either order, and uses both
 
-`wolf build --release` splits a program into up to eight units. A small function of another unit is inlined where it is called directly, but not where the
-call only came in with another function that was inlined. So which calls are left depends on what else is in the program, and what the split costs every
-program of several modules pays, with one width or two. (i) leaves it out by giving it to both programs, and (ii) by not splitting. The ordinary form
+`wolf build --release` splits a program into up to eight units. Small functions are inlined across units too, but a call that only arrived with another
+inlined function is not looked at again (wolf-lang#1700). So which calls are left depends on what else is in the program, and what the split costs every
+program of several modules can pay, with one width or two. (i) leaves it out by giving it to both programs, and judges a loop only if as many such calls
+are left in it in the one as in the other; otherwise the log says `split differs`; and (ii) by not splitting. The ordinary form
 alone in a split program is recorded beside them, and shows what the split costs.
 
 The counts are judged on Linux on x86-64, where they are exact. On macOS, where the system's own work is in them, they are recorded and no more.
@@ -183,6 +184,16 @@ def answers(gate, pair, widths, sources, engine, out):
             gate(point or 7, at >= 0 and said[at:at + 2] == want, f"{which}: {inner} open inside of {outer}, and both used by turns")
 
 
+# The functions of the small document and its caller in which each loop's calls can stand.
+LOOPS = {"walk": {"in_narrow", "walk", "following"}, "build": {"build", "put", "say", "element", "text", "node", "append"},
+         "inside": {"build_inside", "put_inside", "say_inside", "element", "text", "node", "append"}}
+
+
+def stay(left, what):
+    """How many of the calls to functions of place.lu that are left in a program stand in one loop of the ordinary form."""
+    return sum(x.split(".")[-1] in LOOPS[what] and ".wide." not in x for x in left)
+
+
 def calls(binary):
     """The functions of a program that call one of place.lu, each as often as it does, and how many calls to functions of thicket there are."""
     tool = shutil.which("objdump") or shutil.which("llvm-objdump")
@@ -195,7 +206,7 @@ def calls(binary):
             within = m[1]
         elif (m := re.search(r"\s(?:callq?|jmpq?|bl|b)\s.*<([^>+]+)>", line)) and "thicket." in m[1]:
             every += 1
-            left += [within.lstrip("_").removeprefix("W").split("$")[0]] if ".place." in m[1] else []
+            left += [re.sub(r"^_+W", "", within).split("$")[0]] if ".place." in m[1] else []
     return left, every
 
 
@@ -282,7 +293,12 @@ def show_counts(gate, few, many):
         for what in ("build", "inside", "walk"):
             mine, its = each[part, "both", "narrow", what], each[part, other, "narrow", what]
             said = f"({part}) {what}: both forms {mine:.3f}, {other} {its:.3f}, {100 * (mine / its - 1):+.3f} in 100"
-            if judged:
+            here, there = (stay(record[f"({part}) {name}"]["calls"], what) for name in ("both", other))
+            if part == "i":
+                said += f"; calls to functions of place.lu left in the loop: {here} and {there}"
+            if part == "i" and here != there:
+                print(f"RECORD point 5: split differs: {said}. Here (ii) alone decides")
+            elif judged:
                 gate(6 if what == "inside" else 5, 0 < mine <= its * MORE, said)
             else:
                 print(f"RECORD point 5, not judged on this system: {said}")
