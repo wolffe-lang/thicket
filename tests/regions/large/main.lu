@@ -105,15 +105,20 @@ fn many(n: int, order: int) {
     )
 }
 
+/// Each of the nodes once in every round of so many, which must be a power of 2, and in no even steps: of nodes that are, hardly two begin in one slot.
+fn scattered(i: int, nodes: int) -> int {
+    let k = i % nodes
+    k * (k + 1) / 2 % nodes + 1
+}
+
 fn come(n: int, live: int) {
-    let nodes: int = 50000
+    let nodes: int = 32768
     var d = document.doc(names.no_guess())
     for _ in 0..nodes { let _ = document.element(mut d, names.P) }
-    // Nodes next to each other begin their searches far apart. These are scattered, so that many begin in one slot.
     var gone: int = 0
     for i in 0..n {
-        if i >= live && document.note_drop(mut d, (i - live) * 7919 % nodes + 1, 1) { gone += 1 }
-        document.note_add(mut d, i * 7919 % nodes + 1, 1, i % 1000, 0, 0, 0)
+        if i >= live && document.note_drop(mut d, scattered(i - live, nodes), 1) { gone += 1 }
+        document.note_add(mut d, scattered(i, nodes), 1, i % 1000, 0, 0, 0)
     }
     print("{gone} gone, {d.noted} in use, {d.notes.len} notes, {d.note_at.len} slots, {sound(d)}")
 }
