@@ -1,0 +1,52 @@
+//! A document in a region, and a font book that outlives it: the shape that thicket rests on, in small and without thicket.
+
+struct Book {
+    names: List[str],
+    sizes: List[int],
+    drawn: int,
+}
+
+struct Doc {
+    text: List[byte],
+    from: List[u32],
+    to: List[u32],
+}
+
+struct Layout {
+    wide: List[int],
+}
+
+fn face(mut b: Book, size: int) -> int {
+    (mut b.sizes).push(size)
+    b.sizes.len - 1
+}
+
+fn read_page() -> Doc {
+    var d = Doc { text: List[byte](), from: List[u32](), to: List[u32]() }
+    for b in "some words".bytes() { (mut d.text).push(b) }
+    (mut d.from).push(0)
+    (mut d.to).push(10)
+    d
+}
+
+fn lay(d: Doc, b: Book, f: int, mut l: Layout) {
+    for i in 0..d.from.len { (mut l.wide).push((d.to[i] as int - d.from[i] as int) * b.sizes[f]) }
+}
+
+fn draw(d: Doc, l: Layout, mut b: Book) {
+    for i in 0..d.from.len { b.drawn += l.wide[i] + d.text[d.from[i] as int] as int }
+}
+
+fn main() {
+    var b = Book { names: ["Literata"], sizes: List[int](), drawn: 0 }
+    for turn in 0..3 {
+        region page {
+            let d = read_page()
+            var l = Layout { wide: List[int]() }
+            let f = face(mut b, 12 + turn)
+            lay(d, b, f, mut l)
+            draw(d, l, mut b)
+        }
+    }
+    print("{b.names[0]} {b.drawn}")
+}

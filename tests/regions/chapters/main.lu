@@ -1,0 +1,46 @@
+//! The book's region around the chapters', and the next chapter opened inside of the present one, in small and without thicket.
+
+struct Book {
+    names: List[str],
+    drawn: int,
+}
+
+struct Sheets {
+    rules: List[u32],
+}
+
+struct Doc {
+    text: List[byte],
+}
+
+fn open(s: Sheets, chapter: int) -> Doc {
+    var d = Doc { text: List[byte]() }
+    for i in 0..chapter + s.rules.len { (mut d.text).push((65 + i % 26) as byte) }
+    d
+}
+
+fn draw(d: Doc, mut b: Book) {
+    b.drawn += d.text.len
+}
+
+fn main() {
+    var b = Book { names: ["Literata"], drawn: 0 }
+    region book {
+        var s = Sheets { rules: List[u32]() }
+        (mut s.rules).push(7)
+        var chapter: int = 0
+        while chapter < 4 {
+            region present {
+                let d = open(s, chapter)
+                draw(d, mut b)
+                region following {
+                    let n = open(s, chapter + 1)
+                    draw(d, mut b)
+                    draw(n, mut b)
+                }
+            }
+            chapter += 1
+        }
+    }
+    print("{b.names[0]} {b.drawn}")
+}

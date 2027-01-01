@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Run the rows.
+
+    python3 -I tools/check-rows [--engine native|release|checked|lupin ...] [--tree DIR] [--row NAME ...]
+
+    native    the default build
+    release   the optimized build
+    checked   the compiler's checked machine
+    lupin     the interpreter
+
+Each row is a program and what it must say. Rows of a doubled module run once for each form: `.narrow` as the source stands, `.wide` and `.tiny`
+with the forms that tools/make-wide makes, all with the same answers. The row `region.two-widths` is a tool of its own, tools/check-widths.
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import forms  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+WORK = ROOT / ".work" / "rows"
+ENGINES = ("native", "release", "checked", "lupin")
+FORMS = {"narrow": "thicket.narrow.", "wide": "thicket.wide.", "tiny": "thicket.tests.tiny."}
+# Bytes for each node, by form: six places and the marks.
+EACH = {"narrow": 26, "wide": 50, "tiny": 14}
+SECONDS = 300
+# Run by a small process of its own: on Linux a program starts with the peak of the one that started it.
+WATCH = """import os, subprocess, sys
+p = subprocess.Popen(sys.argv[1:])
+_, status, used = os.wait4(p.pid, 0)
+print('peak', used.ru_maxrss * (1 if sys.platform == 'darwin' else 1024), file=sys.stderr)
+sys.exit(os.waitstatus_to_exitcode(status) & 255)"""
+
+
+def chapter(nodes):
+    """What the document that `build` in bench/narrow describes comes to: its names and lengths added up, and the count of its nodes."""
+    blocks = (nodes - 3) // 25
+    block = 3 + 4 + 5 + 4 + 6 + 4 * (7 + 4 + 8 + 4 + 4)
+    return 1 + 2 + blocks * block + 9 * (nodes - 3 - 25 * blocks) + nodes
+
+
+def build(engine, home):
+    """What the compiler said, if it did not build a program."""
+    how = ["--release"] if engine == "release" else []
+    got = subprocess.run([forms.WOLF, "build", "--deny-warnings", "--error-limit=0", *how, "main.lu", "-o", f"{engine}.bin"],
+                         cwd=home, capture_output=True, text=True)
+    return "" if got.returncode == 0 else "does not build: " + (got.stdout + got.stderr)[-1500:]
+
+
+def run(engine, home, args):
+    """How a program ended, and what it printed."""
+    if engine in ("native", "release"):
+        command = [home / f"{engine}.bin", *args]
+    elif engine == "lupin":
+        command = [forms.LUPIN, "run", "main.lu", *args]
+    else:
+        command = [forms.WOLF, "conform-run", "main.lu", "--json", "--checked", *("--argv-hex=" + x.encode().hex() for x in ("main", *args))]
+    try:
+        got = subprocess.run(command, cwd=home, capture_output=True, text=True, timeout=SECONDS,
+                             env={**os.environ, "WOLF_STD": str(forms.WOLF.parent / "std")})
+    except subprocess.TimeoutExpired:
+        return f"more than {SECONDS} s", ""
+    if engine != "checked":
+        return f"exit({got.returncode})" + (" " + got.stderr.strip()[-300:] if got.returncode else ""), got.stdout
+    record = next((json.loads(x) for x in reversed(got.stdout.split("\n")) if x.startswith("{")), None)
+    return (record["verdict"], record.get("stdout_inline") or "") if record else ("no record: " + got.stderr[-300:], "")
+
+
+def peak(home, args):
+    """The most memory that the system saw a program hold."""
+    got = subprocess.run([sys.executable, "-I", "-c", WATCH, home / "release.bin", *args], capture_output=True, text=True, timeout=SECONDS)
+    last = got.stderr.strip().rpartition("peak ")[2]
+    if got.returncode != 0 or not last.isdecimal() or int(last) == 0:
+        raise SystemExit(f"FAIL nothing says how much memory {home.name} held: {got.stderr[-300:]}")
+    return int(last)
+
+
+def held(home, form):
+    """How many documents' memory fifty take, one after the other, and what is wrong with that. They are large, so that what the system and the
+    runtime hold beside them counts for little; the tiny form can't have such a document."""
+    nodes = 1000000
+    one = EACH[form] * nodes + 4 * nodes * 13 // 25
+    more = (peak(home, ["50", str(nodes)]) - peak(home, ["0", str(nodes)])) / one
+    return f"fifty documents held {more:.2f} at once", "" if 0.5 < more <= 2 else "want at most 2, and under a half nothing was measured"
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--engine", action="append", choices=ENGINES)
+    p.add_argument("--tree", type=Path, default=ROOT)
+    p.add_argument("--row", action="append")
+    a = p.parse_args()
+    forms.stage(WORK, a.tree.resolve())
+    table = {"region.document": ("document", "", [], "Literata 735\n"), "region.chapters": ("chapters", "", [], "Literata 34\n")}
+    for form in FORMS:
+        table[f"region.gives-back.{form}"] = ("gives-back", form, ["3", "1000"], f"{chapter(1000)} 0\n")
+    listed = [x for x in (ROOT / "tests/rows.txt").read_text().split("\n") if x and x[0] != "#"]
+    bad = [f"row {x} is {'not listed' if x in table else 'listed and missing'} in tests/rows.txt"
+           for x in sorted((set(table) | {"region.two-widths"}) ^ set(listed))]
+    for x in bad:
+        print("FAIL", x)
+    ran = 0
+    for name, (program, form, args, want) in table.items():
+        if a.row and name not in a.row:
+            continue
+        text = (ROOT / "tests/regions" / program / "main.lu").read_text()
+        home = forms.program(WORK, name, text.replace(FORMS["narrow"], FORMS[form]) if form else text)
+        for engine in a.engine or ENGINES:
+            ran += 1
+            more, wrong = "", build(engine, home) if engine in ("native", "release") else ""
+            if not wrong:
+                ended, said = run(engine, home, args)
+                if (ended, said) != ("exit(0)", want):
+                    wrong = f"want {want!r}, got {said[-200:]!r}, {ended}"
+                elif program == "gives-back" and engine == "release" and form != "tiny":
+                    more, wrong = held(home, form)
+            bad += [name] if wrong else []
+            print(": ".join(x for x in (f"{'FAIL' if wrong else 'PASS'} {name} {engine}", more, wrong) if x), flush=True)
+    print("RED" if bad or not ran else "GREEN", f"rows: {ran} runs")
+    return 1 if bad or not ran else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
