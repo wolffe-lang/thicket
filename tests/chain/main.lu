@@ -285,7 +285,15 @@ fn main() -> int {
                             } else {
                                 call(mut d, mut to, lines[at])
                             }
-                            if changed && each { print("  {document.changes(d)} {broken(d)}") }
+                            if changed && each {
+                                let trees = if document.is_sound(d, to) &&
+                                    document.is_sound(d, second) {
+                                    ""
+                                } else {
+                                    ", a builder is not"
+                                }
+                                print("  {document.changes(d)} {broken(d)}{trees}")
+                            }
                         }
                     }
                 }
