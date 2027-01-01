@@ -19,6 +19,72 @@ fn write_name(mut out: List[byte], d: Doc, name: int) {
     }
 }
 
+/// Writes a name as the tests do: with a word for its namespace, and where they have none with the address in braces. An element without one has `{}`; an
+/// attribute without one has nothing.
+fn write_whole(mut out: List[byte], d: Doc, name: int, of_attribute: bool) {
+    let space = namespace(d, name)
+    if space == names.IN_SVG { write(mut out, "svg ") }
+    if space == names.IN_MATHML { write(mut out, "math ") }
+    if of_attribute {
+        if space == names.IN_HTML { write(mut out, "html ") }
+        if space == names.IN_XLINK { write(mut out, "xlink ") }
+        if space == names.IN_XML { write(mut out, "xml ") }
+        if space == names.IN_XMLNS { write(mut out, "xmlns ") }
+    }
+    if space > names.IN_XMLNS ||
+        !of_attribute && (space > names.IN_MATHML || space == names.IN_NONE) {
+        write(mut out, "{{")
+        if space > names.IN_XMLNS {
+            write_name(mut out, d, space - 16)
+        } else {
+            write(mut out, names.address(space))
+        }
+        write(mut out, "}} ")
+    }
+    write_name(mut out, d, name)
+}
+
+// An attribute and its name as it is written.
+struct Line {
+    a: int,
+    name: str,
+}
+
+/// Where a byte stands in the order of 16-bit units: a character of four bytes comes before those from U+E000 on that have three.
+fn rank(b: byte) -> int { if b as int == 238 || b as int == 239 then b as int + 16 else b as int }
+
+fn is_before(x: Line, y: Line) -> bool {
+    for i in 0..x.name.len {
+        if i == y.name.len then return false
+        if x.name.bytes()[i] != y.name.bytes()[i] then return rank(x.name.bytes()[i]) < rank(y.name.bytes()[i])
+    }
+    x.name.len < y.name.len || x.name.len == y.name.len && x.a < y.a
+}
+
+/// Writes a line for each attribute, in the order of their names.
+fn write_attributes(mut out: List[byte], d: Doc, n: int, deep: int) {
+    if first_attribute(d, n) < 0 then return
+    region sorting {
+        var lines = List[Line]()
+        var a = first_attribute(d, n)
+        while a >= 0 {
+            var name = List[byte]()
+            write_whole(mut name, d, attribute_name(d, a), true)
+            (mut lines).push(Line { a: a, name: str_from_utf8(name) else "" })
+            a = next_attribute(d, a)
+        }
+        (mut lines).sort_by(is_before)
+        for l in lines {
+            let v = attribute_value(d, l.a)
+            begin_line(mut out, deep)
+            write(mut out, l.name)
+            write(mut out, "=\"")
+            write_text(mut out, d, value_from(d, v), value_to(d, v))
+            write(mut out, "\"\n")
+        }
+    }
+}
+
 fn begin_line(mut out: List[byte], deep: int) {
     write(mut out, "| ")
     for _ in 0..deep { write(mut out, "  ") }
@@ -30,19 +96,10 @@ fn write_node(mut out: List[byte], d: Doc, n: int, deep: int) {
     assert(k != GONE, "dump: the node was given back")
     begin_line(mut out, deep)
     if k == ELEMENT {
-        let space = names.space_of(name(d, n))
-        write(
-            mut out,
-            if space == names.IN_SVG {
-                "<svg "
-            } else if space == names.IN_MATHML {
-                "<math "
-            } else {
-                "<"
-            },
-        )
-        write_name(mut out, d, name(d, n))
+        write(mut out, "<")
+        write_whole(mut out, d, name(d, n), false)
         write(mut out, ">\n")
+        write_attributes(mut out, d, n, deep + 1)
     } else if k == DOCTYPE {
         let p = public_id(d, n)
         let s = system_id(d, n)
