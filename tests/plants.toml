@@ -315,3 +315,10 @@ page = true
 file = "tools/make-names"
 edits = [["re.split(r\"<dt\\b[^>]*>\", elements)", "re.split(r\"<dt>\", elements)"]]
 caught-by = ["name.of-the-rules"]
+
+[[plant]]
+name = "a document makes room for eight times the nodes that were guessed"
+gate = "rows"
+file = "narrow/doc/doc.lu"
+edits = [["    (mut d.up).reserve(guess.nodes)\n", "    (mut d.up).reserve(8 * guess.nodes)\n"]]
+caught-by = ["hold.guessed-1000", "hold.guessed-200000"]

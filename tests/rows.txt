@@ -1,5 +1,20 @@
 # Every row, and the engines that it is for. tools/check-rows runs all of them but `region.two-widths`, which is tools/check-widths, and `source.skips`,
 # which is in tools/check-source.
+hold.guessed-1000.narrow native release
+hold.guessed-1000.tiny native release
+hold.guessed-1000.wide native release
+hold.guessed-200000.narrow native release
+hold.guessed-200000.wide native release
+hold.not-guessed-1000.narrow native release
+hold.not-guessed-1000.tiny native release
+hold.not-guessed-1000.wide native release
+hold.not-guessed-200000.narrow native release
+hold.not-guessed-200000.wide native release
+hold.notes-1000.narrow native release
+hold.notes-1000.tiny native release
+hold.notes-1000.wide native release
+hold.notes-200000.narrow native release
+hold.notes-200000.wide native release
 note.come-and-go.narrow native release
 note.come-and-go.tiny native release
 note.come-and-go.wide native release
