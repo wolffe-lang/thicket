@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Compare two layouts of a document's nodes: six lists, one for each fact (`columns`), and one list of records of six places (`records`).
 
-    python3 -I tools/compare-layouts [--nodes N] [--times ROUNDS] [--split] [--json FILE]
+    python3 -I tools/compare-layouts [--nodes N] [--times ROUNDS] [--only-times] [--split] [--json FILE]
 
 Both are in bench/narrow, and both run the same work, in the narrow and in the wide form, on a document of a million nodes: building it, a walk over it in
 document order, and for each node the search for an ancestor of a given name, as a selector's. On Linux, where valgrind is, it says the instructions, and
 the reads and writes that a modelled cache of the first level and of the last did not have; on macOS the instructions. With --times it also says the
-processor's time, the middle one of so many rounds: only a quiet machine answers that.
+processor's time, the middle one of so many rounds, with the least and the most, all on one processor: only a quiet machine answers that. With
+--only-times nothing is counted.
 
 The programs are built as one unit each, so that no call is left standing only because of how the compiler split the program. With --split they are
 built as `wolf build --release` does it, for the record: then the rule decides nothing.
@@ -67,10 +68,13 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--nodes", type=int, default=1000000)
     p.add_argument("--times", type=int, default=0)
+    p.add_argument("--only-times", action="store_true")
     p.add_argument("--split", action="store_true")
     p.add_argument("--json", type=Path)
     a = p.parse_args()
-    if sys.platform != "darwin" and not shutil.which("valgrind"):
+    if a.only_times and a.times < 3:
+        p.error("--only-times wants --times, 3 rounds or more")
+    if sys.platform != "darwin" and not a.only_times and not shutil.which("valgrind"):
         raise SystemExit("FAIL there is no valgrind to count with")
     forms.stage(WORK)
     text, homes, found = (ROOT / "bench/alone/main.lu").read_text(), {}, {}
@@ -83,6 +87,9 @@ def main():
                 raise SystemExit(f"FAIL {layout} {width} does not build: {got.stdout + got.stderr}")
     for (layout, width), home in homes.items():
         for what in WORKS:
+            if a.only_times:
+                found[f"{layout} {width} {what}"] = {}
+                continue
             if sys.platform == "darwin":
                 def measure(args):
                     return {"instructions": steps.retired([home / "main.bin", *args], home)}
@@ -91,6 +98,10 @@ def main():
                     return modelled(home, args)
             more, less, turns = difference(measure, what, a.nodes, 2)
             found[f"{layout} {width} {what}"] = {k: (more[k] - less[k]) / turns / a.nodes for k in more}
+    if a.times and hasattr(os, "sched_setaffinity"):
+        here = max(os.sched_getaffinity(0))
+        os.sched_setaffinity(0, {here})
+        print(f"times are taken on processor {here}")
     for _ in range(a.times):
         for (layout, width), home in homes.items():
             for what in WORKS:
@@ -99,10 +110,11 @@ def main():
     for x in found.values():
         if "rounds" in x:
             x["nanoseconds"] = statistics.median(x["rounds"])
+            x["least"], x["most"] = min(x["rounds"]), max(x["rounds"])
     for name, x in found.items():
         print(f"{name:22}" + "  ".join(f"{k} {v:.4f}" for k, v in x.items() if k != "rounds"))
     for kind in found["columns narrow walk"]:
-        if kind == "rounds":
+        if kind in ("rounds", "least", "most"):
             continue
         for width in WIDTHS:
             below, walk = ({x: found[f"{x} {width} {what}"][kind] for x in LAYOUTS} for what in ("below", "walk"))
