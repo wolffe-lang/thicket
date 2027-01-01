@@ -16,17 +16,25 @@ struct Below {
     key: place.Place,
 }
 
-// Finds the keys of a list. A slot, and what is below an entry, is as a tree of `forks.lu`: -1, or twice the number of an entry, or of a key and 1. Nothing is
-// ever taken out.
+// An entry on the way through a tree that is parted, twice its number and 1 if what is on its first side was parted already, into these two.
+struct Way {
+    entry: place.Place,
+    stays: place.Place,
+    goes: place.Place,
+}
+
+// Finds the keys of a list. What is below an entry is as a tree of `forks.lu`: twice the number of an entry, or of a key and 1; and a slot holds 1 more, or 0 if it is
+// empty. Nothing is ever taken out.
 struct Finds {
+    // The hash of each key. Its lowest bits say which slot is the key's: there are a power of 2 of them.
     hashes: List[u32],
-    slots: List[int],
-    // How many of the slots are numbered by a hash: 2 to the power of this.
-    power: int,
-    // The entries: four times the place, and in the two lowest bits which sides are keys; and what is below.
+    slots: List[place.Place],
+    // The entries: four times the place, and in the two lowest bits which sides are keys; and what is below. Of a free one `at` leads to the next that is free.
     at: List[int],
     below: List[Below],
-    forks: int,
+    free: int,
+    // The way down to where a tree is parted just now, kept so that it is made once.
+    way: List[Way],
 }
 
 // An element with many attributes: the tree of their names, and how many of them it has, and how often anything had been dropped then.
@@ -65,11 +73,11 @@ pub fn builder(d: Doc) -> Builder {
 fn no_finds() -> Finds {
     Finds {
         hashes: List[u32](),
-        slots: List[int](),
-        power: 0,
+        slots: List[place.Place](),
         at: List[int](),
         below: List[Below](),
-        forks: 0,
+        free: 0,
+        way: List[Way](),
     }
 }
 
@@ -130,16 +138,45 @@ fn set_under(mut t: Finds, f: int, right: int, x: int) {
     if right == 1 { t.below[f].one = place.of(x >> 1) } else { t.below[f].zero = place.of(x >> 1) }
 }
 
-/// Where the search for a hash begins.
-fn start(hash: int, power: int) -> int {
-    if power <= 32 then hash >> 32 - power else hash << power - 32
+/// The slot of a key with a hash.
+fn slot_for(t: Finds, hash: int) -> int { hash & t.slots.len - 1 }
+
+/// What hangs in a slot, or -1.
+fn root(t: Finds, slot: int) -> int { place.number(t.slots[slot]) - 1 }
+
+/// An entry that is free, or a new one, for a place in a key.
+fn new_entry(mut t: Finds, change: int) -> int {
+    if t.free == 0 {
+        (mut t.at).push(4 * change)
+        (mut t.below).push(Below { zero: place.of(0), one: place.of(0), key: place.of(0) })
+        return t.at.len - 1
+    }
+    let f = t.free - 1
+    t.free = t.at[f]
+    t.at[f] = 4 * change
+    f
+}
+
+fn free_entry(mut t: Finds, f: int) {
+    t.at[f] = t.free
+    t.free = f + 1
+}
+
+/// How many entries are not free.
+fn finds_in_use(t: Finds) -> int {
+    var used = t.at.len
+    var f = t.free
+    while f > 0 && used >= 0 {
+        used -= 1
+        f = t.at[f - 1]
+    }
+    used
 }
 
 /// The one key that can be that of some bytes, or, if those are not there, one with which it is found where they belong; -1 if its slot is empty.
 fn candidate(t: Finds, hash: int, src: List[byte], from: int, size: int, space: int) -> int {
-    if t.slots.len == 0 then return -1
     // step
-    var x = t.slots[start(hash, t.power)]
+    var x = root(t, slot_for(t, hash))
     while x >= 0 && x & 1 == 0 {
         // step
         let at = t.at[x >> 1] >> 2
@@ -151,13 +188,13 @@ fn candidate(t: Finds, hash: int, src: List[byte], from: int, size: int, space: 
 
 /// Hangs key k into its slot. `change` is where it first differs from the candidate, or -1 if there was none.
 fn hang_key(mut t: Finds, k: int, src: List[byte], from: int, size: int, space: int, change: int) {
-    let slot = start(t.hashes[k] as int, t.power)
+    let slot = slot_for(t, t.hashes[k] as int)
     let here = 2 * k + 1
     if change < 0 {
-        t.slots[slot] = here
+        t.slots[slot] = place.of(here + 1)
         return
     }
-    var x = t.slots[slot]
+    var x = root(t, slot)
     var above: int = -1
     var right: int = 0
     while x & 1 == 0 && t.at[x >> 1] >> 2 < change {
@@ -166,58 +203,121 @@ fn hang_key(mut t: Finds, k: int, src: List[byte], from: int, size: int, space: 
         right = bit_at(src, from, size, space, t.at[above] >> 2)
         x = under(t, above, right)
     }
-    let f = t.forks
-    t.forks += 1
-    if f == t.at.len {
-        (mut t.at).push(0)
-        (mut t.below).push(Below { zero: place.of(0), one: place.of(0), key: place.of(0) })
-    }
-    t.at[f] = 4 * change
+    let f = new_entry(mut t, change)
     t.below[f].key = place.of(k)
     let mine = bit_at(src, from, size, space, change)
     set_under(mut t, f, mine, here)
     set_under(mut t, f, 1 - mine, x)
-    if above < 0 { t.slots[slot] = 2 * f } else { set_under(mut t, above, right, 2 * f) }
+    if above < 0 {
+        t.slots[slot] = place.of(2 * f + 1)
+    } else {
+        set_under(mut t, above, right, 2 * f)
+    }
 }
 
-/// Takes the key that a list got last into the slots. This alone knows how many slots there are at first, and how there get to be more.
+/// Makes the first slots: a power of 2 that is at least 16, and twice as many as there are keys, or as there will be by the guess.
+fn first_slots(mut t: Finds, count: int) {
+    var slots: int = 16
+    while slots < 2 * count { slots = 2 * slots }
+    (mut t.slots).reserve(slots)
+    for _ in 0..slots { (mut t.slots).push(place.of(0)) }
+}
+
+/// Takes the key that a list got last into the slots, and makes twice as many if more than half as many keys are there then.
 fn take_in(mut t: Finds, d: Doc, named: bool, k: int, hash: int, change: int) {
     (mut t.hashes).push(hash as u32)
-    if 2 * (k + 1) <= t.slots.len {
-        hang_key(
-            mut t,
-            k,
-            d.text,
-            key_from(d, named, k),
-            key_size(d, named, k),
-            key_space(d, named, k),
-            change,
-        )
-        return
-    }
+    hang_key(
+        mut t,
+        k,
+        d.text,
+        key_from(d, named, k),
+        key_size(d, named, k),
+        key_space(d, named, k),
+        change,
+    )
+    if 2 * t.hashes.len > t.slots.len { double(mut t) }
+}
+
+/// Makes twice as many slots. One more bit of its hash says for each key whether it stays or goes to the new slot that belongs to its old one; no key is read.
+fn double(mut t: Finds) {
     // step grows
-    let more = if t.slots.len == 0 then 16 else t.slots.len
-    for at in 0..t.slots.len { t.slots[at] = NOTHING }
-    for _ in 0..more { (mut t.slots).push(NOTHING) }
-    t.power = if more == 16 && t.slots.len == 16 then 4 else t.power + 1
-    t.forks = 0
-    for i in 0..k + 1 { hang_again(mut t, d, named, i) }
+    let old = t.slots.len
+    for _ in 0..old {
+        // step
+        (mut t.slots).push(place.of(0))
+    }
+    for slot in 0..old {
+        // step
+        if root(t, slot) >= 0 { part(mut t, slot, old) }
+    }
     // step grown
 }
 
-/// Looks for the place of a key that is in the list, and hangs it there.
-fn hang_again(mut t: Finds, d: Doc, named: bool, k: int) {
-    let from = key_from(d, named, k)
-    let size = key_size(d, named, k)
-    let space = key_space(d, named, k)
-    let near = candidate(t, t.hashes[k] as int, d.text, from, size, space)
-    let change = if near < 0 then -1 else first_change(d, named, near, d.text, from, size, space)
-    hang_key(mut t, k, d.text, from, size, space, change)
+/// Parts the tree of a slot by one bit of its keys' hashes. It is one walk, children first: a key goes to its side, and an entry stands again in the tree of each
+/// side that has keys on both of its own, and falls away where there are keys on only one. A tree can be as deep as it has keys, so the walk keeps its way in
+/// a list and calls nothing that calls it again.
+fn part(mut t: Finds, slot: int, bit: int) {
+    var x = root(t, slot)
+    var deep: int = 0
+    loop {
+        while x & 1 == 0 {
+            // step
+            let here = Way { entry: place.of(x), stays: place.of(0), goes: place.of(0) }
+            if deep == t.way.len { (mut t.way).push(here) } else { t.way[deep] = here }
+            deep += 1
+            x = under(t, x >> 1, 0)
+        }
+        // step
+        let parted = t.hashes[x >> 1] as int & bit != 0
+        // What the two sides have got: 0 for nothing, and otherwise 1 more than what hangs there.
+        var stays = if parted then 0 else x + 1
+        var goes = if parted then x + 1 else 0
+        while deep > 0 && place.number(t.way[deep - 1].entry) & 1 == 1 {
+            // step
+            deep -= 1
+            let f = place.number(t.way[deep].entry) >> 1
+            let at = t.at[f] >> 2
+            free_entry(mut t, f)
+            stays = join(mut t, at, place.number(t.way[deep].stays), stays)
+            goes = join(mut t, at, place.number(t.way[deep].goes), goes)
+        }
+        if deep == 0 {
+            t.slots[slot] = place.of(stays)
+            t.slots[slot + bit] = place.of(goes)
+            return
+        }
+        // step
+        let f = place.number(t.way[deep - 1].entry) >> 1
+        t.way[deep - 1] = Way {
+            entry: place.of(2 * f + 1),
+            stays: place.of(stays),
+            goes: place.of(goes),
+        }
+        x = under(t, f, 1)
+    }
+}
+
+/// What an entry at a place becomes on one side: an entry again if something is on both of its own sides, and otherwise what is there, if anything.
+fn join(mut t: Finds, at: int, first: int, second: int) -> int {
+    if first == 0 then return second
+    if second == 0 then return first
+    let f = new_entry(mut t, at)
+    set_under(mut t, f, 0, first - 1)
+    set_under(mut t, f, 1, second - 1)
+    // It names a key below it: what its first side is, or names.
+    let named = first - 1 >> 1
+    t.below[f].key = place.of(
+        if first - 1 & 1 == 1 then named else place.number(t.below[named].key),
+    )
+    2 * f + 1
 }
 
 /// Takes in all keys that came without this builder.
 fn catch_up(mut t: Finds, d: Doc, named: bool) {
     let count = if named then d.names.len else d.values.len
+    if t.slots.len == 0 {
+        first_slots(mut t, if named || d.guessed < count then count else d.guessed)
+    }
     for k in t.hashes.len..count {
         let from = key_from(d, named, k)
         let size = key_size(d, named, k)

@@ -138,3 +138,61 @@ fn notes_hold(d: Doc) -> bool {
         forks_in_use(d.note_finds) == forks &&
         (nodes == 0) == (d.note_tree == NOTHING)
 }
+
+/// Whether a builder's trees are right: each key hangs in the slot of its hash and is found there once, places grow on the way down, each entry names a key below
+/// it, and there is one entry fewer than there are keys in a slot.
+pub(pkg) fn is_sound(d: Doc, b: Builder) -> bool {
+    finds_hold(b.names, d.names.len) && finds_hold(b.values, d.values.len)
+}
+
+// An entry on the way through a tree, and the place that it must be behind.
+struct Visit {
+    x: int,
+    behind: int,
+}
+
+fn finds_hold(t: Finds, count: int) -> bool {
+    // It may not have taken in the last ones yet.
+    if t.hashes.len > count {
+        return false
+    }
+    var slot_of_key = List[int]()
+    for _ in 0..t.hashes.len { (mut slot_of_key).push(-1) }
+    var used: int = 0
+    var todo = List[Visit]()
+    var named = List[int]()
+    for slot in 0..t.slots.len {
+        let x = root(t, slot)
+        if x < 0 then continue
+        (mut todo).push(Visit { x: x, behind: -1 })
+        var keys: int = 0
+        var entries: int = 0
+        while todo.len > 0 {
+            let v = (mut todo).pop() else Visit { x: 1, behind: 0 }
+            if v.x & 1 == 1 {
+                let k = v.x >> 1
+                if k >= t.hashes.len || slot_of_key[k] >= 0 || slot_for(t, t.hashes[k] as int) != slot then return false
+                slot_of_key[k] = slot
+                keys += 1
+                continue
+            }
+            let f = v.x >> 1
+            let at = t.at[f] >> 2
+            if at <= v.behind || entries > t.hashes.len then return false
+            entries += 1
+            (mut named).push(2 * place.number(t.below[f].key) + 0 * slot)
+            for right in 0..2 { (mut todo).push(Visit { x: under(t, f, right), behind: at }) }
+        }
+        if entries != keys - 1 then return false
+        used += entries
+        // Every key that an entry of this slot names is in this slot.
+        while named.len > 0 {
+            let k = ((mut named).pop() else 0) >> 1
+            if slot_of_key[k] != slot then return false
+        }
+    }
+    for s in slot_of_key {
+        if s < 0 then return false
+    }
+    used == finds_in_use(t)
+}
