@@ -10,7 +10,7 @@
       its `use` lines.
     - A doubled module has no method, no trait and no `impl`: two forms declare types of one name, and could run each other's.
     - Only narrow/place/place.lu knows how wide a place is: no other doubled module casts to one, declares a distinct type, has a 32-bit number of no
-      sign (but for `ages`), or writes the largest place or the bit "last" as a number.
+      sign (but for `ages` and the builder's `hashes`, which are no places), or writes the largest place or the bit "last" as a number.
     - A document's lists are made once, in `doc`, and never replaced, and no function value takes a document.
     - thicket's own modules reach no file, process, clock or network, and contain no `unsafe`, `extern` or `import c`.
     - The modules of the package name each other in full (`use thicket.names`).
@@ -147,7 +147,7 @@ def faults(where, text):
                     said.append("a doubled module finds out which form it is")
                 if re.search(r"\bas\s+(?:\w+\.)?Place\b|\bdistinct\b", code):
                     said.append("a cast to a place, or a type like one, outside of place.lu")
-                if re.search(r"\bu32\b", code) and not re.search(r"\bages\b", code):
+                if re.search(r"\bu32\b", code) and not re.search(r"\b(?:ages|hashes|hash as u32)\b", code):
                     said.append("a number of 32 bits outside of place.lu")
                 if EDGES & set(numbers(code)) or any(int(x) in SHIFTS for x in re.findall(r"\b1\s*<<\s*(\d+)", code)):
                     said.append("the largest place or the bit \"last\" written as a number")

@@ -129,7 +129,8 @@ fn hold(n: int, how: int) {
             }
         }
         let held = region_bytes(page) - before
-        let notes = place.bytes(7 * d.notes.len + d.note_at.len)
+        let notes = place.bytes(7 * d.notes.len + 2 * document.note_forks(d)) +
+            8 * document.note_forks(d)
         let need = document.size(d) - notes
         let most = (if how == 2 then 3 * need else need) + 3 * notes + 8192
         // Less than what is in use would say that nothing was measured.
