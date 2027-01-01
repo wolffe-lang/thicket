@@ -16,8 +16,11 @@ two can differ:
     6  the same when each changing call is made from inside of a shorter region
     7  a caller outside of both forms has one open inside of the other, in either order, and uses both
 
-`wolf build --release` splits a program into up to eight units, and a call from one to another is never inlined. So which calls are left depends on what
-else is in the program. With --one-unit the release programs of point 5 are built as one unit, which the compiler offers for that.
+`wolf build --release` splits a program into up to eight units. A small function of another unit is inlined where it is called directly, but not where the
+call only came in with another function that was inlined. So which calls are left depends on what else is in the program. With --one-unit the release programs of point 5 are built as one unit, which the compiler offers for that.
+
+lupin 0.1.64 refuses a program in which two modules have the same last name (E0306, wolf-interp#485, mended and not yet released). So it is skipped here, by
+name, and only for that refusal; once it runs such a program, its answers are judged like the others.
 
 The trees are compared with those that this tool makes of the same sources. What a program costs to start falls out of the counts, since they are
 taken at two sizes. Beside the two programs of point 5 stands a third, recorded and not judged: it has the ordinary form and, in place of the wide one, as
@@ -26,6 +29,7 @@ large a module of the same width. What it costs more than the first does not com
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -156,7 +160,7 @@ def answers(gate, pair, widths, sources, engine, out):
             trees = [(x, y) for x, y in mine if "refused" not in x]
             right = bool(trees) and all(y == want and f" nodes={nodes} text={tree.text} " in x and x.endswith(f" sum={tree.sum}") for x, y in trees)
             gate(point or 3, right, f"{which}: {nodes} nodes: trees of {len(want)} bytes from {' and '.join(x.split()[0] for x, _ in trees)}")
-            if engine != "checked":
+            if engine in ("native", "release"):
                 for x, _ in trees:
                     each = EACH[width[x.split()[0]]]
                     held, need = int(re.search(r" held=(-?\d+) ", x)[1]), each * nodes + tree.text
@@ -214,6 +218,13 @@ def show_answers(gate):
         if not good:
             print(got.stdout[-400:], got.stderr[-800:])
         answers(gate, pair, widths, sources[:1], "checked", said["stdout_inline"].encode() if good else None)
+        got = subprocess.run([forms.LUPIN, "run", "main.lu", "0"], cwd=home, capture_output=True, env={**os.environ, "WOLF_STD": str(forms.WOLF.parent / "std")})
+        if got.returncode == 2 and b"E0306" in got.stdout + got.stderr:
+            print(f"SKIP {pair} lupin: it refuses two modules of one last name in one program, E0306, wolf-interp#485")
+        else:
+            if got.returncode != 0:
+                print((got.stdout[-400:] + got.stderr[-800:]).decode(errors="replace"))
+            answers(gate, pair, widths, sources[:1], "lupin", got.stdout if got.returncode == 0 else None)
 
 
 def show_counts(gate, few, many, how):
