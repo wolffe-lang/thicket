@@ -1,5 +1,5 @@
 //! The work of a small document, for tools/check-widths and tools/compare-layouts to count: `main narrow WHAT NODES TURNS`. WHAT is
-//! `build`, `inside` (each changing call in a region of its own), `walk` or `below`. What is counted lies between the two marks. This program
+//! `build`, `inside` (each changing call in a region of its own), `walk` or `below`. This program
 //! knows both forms, and `main wide ...` uses the other one; `../alone` knows one. Otherwise the two are the same.
 
 use thicket.narrow.columns as narrow
@@ -7,25 +7,17 @@ use thicket.wide.columns as wide
 
 const SAID: str = "text"
 
-fn mark(path: str) {
-    let fd = fs_open(path) else |_| { return }
-    fs_close(fd) else |_| {}
-}
-
 fn in_narrow(what: str, nodes: int, turns: int) -> int {
     var sum: int = 0
     region page {
         var d = narrow.doc(nodes, 4 * nodes)
         let src = copy SAID.bytes()
-        if what == "build" || what == "inside" { mark("/mark/from") }
         if what == "inside" {
             narrow.build_inside(mut d, nodes, src)
         } else {
             narrow.build(mut d, nodes, src)
         }
-        if what == "walk" || what == "below" { mark("/mark/from") }
         for _ in 0..turns { sum += if what == "below" then narrow.below(d, 2) else narrow.walk(d) }
-        mark("/mark/to")
         sum += narrow.count(d)
     }
     sum
@@ -36,15 +28,12 @@ fn in_wide(what: str, nodes: int, turns: int) -> int {
     region page {
         var d = wide.doc(nodes, 4 * nodes)
         let src = copy SAID.bytes()
-        if what == "build" || what == "inside" { mark("/mark/from") }
         if what == "inside" {
             wide.build_inside(mut d, nodes, src)
         } else {
             wide.build(mut d, nodes, src)
         }
-        if what == "walk" || what == "below" { mark("/mark/from") }
         for _ in 0..turns { sum += if what == "below" then wide.below(d, 2) else wide.walk(d) }
-        mark("/mark/to")
         sum += wide.count(d)
     }
     sum
