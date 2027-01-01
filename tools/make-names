@@ -5,7 +5,7 @@
 
 PAGE is the standard on one page at the commit below; the tool refuses any other. In the list are, each in its namespace: every element and every attribute
 of the standard's indices, event handlers too; the elements and attributes that it calls obsolete; the SVG and MathML names whose letters or namespace its
-parser adjusts; the SVG and MathML elements that the rules of its parser name; and, without a namespace, the name of an HTML document's type, the target of an
+parser adjusts; the other names that the rules of its parser look for; and, without a namespace, the name of an HTML document's type, the target of an
 instruction that names a style sheet, and the empty name. A name's number is its place in the list, and no name is there twice.
 
 With --check nothing is written, and the file must be what would be.
@@ -23,8 +23,8 @@ PAGE = "ab487bbb1a6536a04ef01aa7eba19b5bc82aea1acc0285f64f88468fcdc565db"
 # Namespaces by their number, and what stands before the constants of their names. An attribute without a prefix is in no namespace.
 SPACES = ("NONE", "HTML", "SVG", "MATHML", "XLINK", "XML", "XMLNS")
 BEFORE = {"NONE": "AT_", "HTML": "", "SVG": "SVG_", "MATHML": "MATH_", "XLINK": "XLINK_", "XML": "XML_", "XMLNS": "XMLNS_"}
-# Named by the rules for foreign content and for the stack of open elements, 13.2.4.2 and 13.2.6.5.
-NAMED = {"SVG": "svg desc title script foreignObject a".split(), "MATHML": "math mi mo mn ms mtext mglyph malignmark annotation-xml".split(), "NONE": ["encoding"]}
+# Named by the rules of the parser, 13.2.4.2, 13.2.6.4.7 and 13.2.6.5, and in none of the lists: `face` is an attribute of the obsolete `font`.
+NAMED = {"SVG": "svg desc title script foreignObject a".split(), "MATHML": "math mi mo mn ms mtext mglyph malignmark annotation-xml".split(), "NONE": ["encoding", "face"], "HTML": ["image"]}
 # Names of document types and targets of instructions, which are in no namespace, by their constants.
 ALONE = {"html": "DOCTYPE_HTML", "xml-stylesheet": "XML_STYLESHEET", "": "EMPTY"}
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
@@ -61,8 +61,8 @@ def listed(page):
             found["NONE"] |= set(codes(cell))
     old = after(page, "<h3 id=non-conforming-features>", "<dl>", "<h3 ")
     elements, rest = old.split("</dl>", 1)
-    found["HTML"] |= {codes(x)[0] for x in re.split(r"<dt>", elements)[1:]}
-    for x in re.split(r"<dt>", rest[rest.index("<dl>"):rest.index("</dl>")])[1:]:
+    found["HTML"] |= {codes(x)[0] for x in re.split(r"<dt\b[^>]*>", elements)[1:]}
+    for x in re.split(r"<dt\b[^>]*>", rest[rest.index("<dl>"):rest.index("</dl>")])[1:]:
         found["NONE"] |= set(codes(x.split("<dd>")[0].split(" on ")[0]))
     for cells in re.findall(r"<tr><td>(.*?)<td>(.*?)(?=<tr>|$)", after(page, "<dfn id=adjust-svg-attributes>", "<table", "</table>"), re.S):
         found["NONE"] |= set(codes(cells[1]))
@@ -124,13 +124,13 @@ def main():
     found = listed(data.decode())
     text, file = made(found), ROOT / "names/list.lu"
     print(", ".join(f"{k} {len(v)}" for k, v in found.items()))
+    constants = re.findall(r"(?m)^pub const (\w+)", text)
+    if len(constants) != len(set(constants)):
+        raise SystemExit(f"FAIL two names have one constant: {sorted({x for x in constants if constants.count(x) > 1})}")
     if a.check:
         good = file.exists() and file.read_text() == text
         print("GREEN names/list.lu" if good else "RED names/list.lu is not what would be made")
         return 0 if good else 1
-    names = re.findall(r"(?m)^pub const (\w+)", text)
-    if len(names) != len(set(names)):
-        raise SystemExit(f"FAIL two names have one constant: {sorted({x for x in names if names.count(x) > 1})}")
     file.write_text(text)
     return 0
 
