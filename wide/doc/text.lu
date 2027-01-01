@@ -1,13 +1,86 @@
-//! Text that grows, and whether more of anything fits. Nothing of it works yet.
+//! Text that grows, and whether more of anything fits.
 
-/// Adds bytes to a text, a comment or an instruction.
-pub fn text_more(mut d: Doc, n: int, src: List[byte], from: int, to: int) { d.mode = -7 }
+use thicket.names
+use thicket.wide.place
 
-/// Makes two texts of one, at a place in the document's text. It answers the second, which stands right behind the first.
-pub fn split(mut d: Doc, n: int, at: int) -> int {
-    d.mode = -7
-    -7
+/// Adds bytes to a text, a comment or an instruction. If others came behind it, it moves to the end, with as much room again as it then is long: so a text that
+/// came in any pieces is copied at most three times in all, and takes at most four times its length.
+pub fn text_more(mut d: Doc, n: int, src: List[byte], from: int, to: int) {
+    assert(is_node(d, n) && has_text(d, n), "text_more: there is no such text")
+    assert(is_part(src, from, to), "text_more: these places are not in the source")
+    if from == to then return
+    let begin = place.number(d.two[n])
+    let size = place.number(d.one[n])
+    let grown = size + to - from
+    let i = if begin + size == d.text.len then -1 else note_of(d, n, TEXT_ROOM)
+    if begin + size == d.text.len {
+        let _ = keep(mut d, src, from, to)
+    } else if i >= 0 && note_field(d, i, 0) >= grown {
+        for k in 0..to - from {
+            // step if k % 8 == 0
+            d.text[begin + size + k] = src[from + k]
+        }
+    } else {
+        d.two[n] = place.of(d.text.len)
+        for k in begin..begin + size {
+            // step moved
+            let b = d.text[k]
+            (mut d.text).push(b)
+        }
+        let _ = keep(mut d, src, from, to)
+        for _ in 0..grown { (mut d.text).push(0 as byte) }
+        if i >= 0 {
+            d.notes[i].a = place.of(2 * grown)
+        } else {
+            note_add(mut d, n, TEXT_ROOM, 2 * grown, 0, 0, 0)
+        }
+    }
+    d.one[n] = place.of(grown)
+    d.changes += 1
 }
 
-/// Whether so many more nodes, attributes and bytes can be added, whatever they are. `onto` is a node whose text or attributes will grow, or 0.
-pub fn fits(d: Doc, nodes: int, attributes: int, bytes: int, onto: int) -> bool { d.mode == -777 }
+/// Makes two texts of one, at a place in the document's text. It answers the second, which stands right behind the first if that is in a tree.
+pub fn split(mut d: Doc, n: int, at: int) -> int {
+    assert(is_node(d, n) && kind(d, n) == TEXT, "split: the node is no text")
+    let begin = place.number(d.two[n])
+    let end = begin + place.number(d.one[n])
+    assert(
+        at >= begin && at <= end && (at == end || d.text[at] as int & 192 != 128),
+        "split: this is no place between letters of the text",
+    )
+    let second = make(mut d, TEXT, end - at, at)
+    d.one[n] = place.of(at - begin)
+    // The room, if it had some, lies behind the second part now.
+    let _ = note_drop(mut d, n, TEXT_ROOM)
+    if !is_loose(d, n) {
+        link(mut d, up(d, n), second, next(d, n))
+        d.changes -= 1
+    }
+    second
+}
+
+/// Whether so many more nodes, attributes and bytes can be added, whatever they are. `onto` is a node whose text or attributes will grow, or 0. Each node may
+/// get two notes, each attribute a new name and a new value, and what grows and has others behind it must move.
+pub fn fits(d: Doc, nodes: int, attributes: int, bytes: int, onto: int) -> bool {
+    assert(is_node(d, onto), "fits: there is no such node")
+    assert(
+        nodes >= 0 && attributes >= 0 && bytes >= 0,
+        "fits: there is no number below 0 of anything",
+    )
+    let most = place.IMPOSSIBLE
+    if nodes > most - d.up.len then return false
+    let notes = most - d.notes.len - (if onto == 0 then 0 else 2)
+    if notes < 0 || nodes > notes / 2 then return false
+    if attributes > place.LAST - names.COUNT - d.names.len || attributes > place.LAST - 1 - d.values.len then return false
+    let has = if attributes == 0 then 0 else length_of(d, onto)
+    let moves = has > 0 && place.number(d.two[onto]) + has != d.attributes.len
+    if !has_room(most - d.attributes.len, attributes, if moves then has else -1) then return false
+    let size = if bytes > 0 && has_text(d, onto) then place.number(d.one[onto]) else 0
+    let others = bytes > 0 && has_text(d, onto) && place.number(d.two[onto]) + size != d.text.len
+    has_room(most - d.text.len, bytes, if others then size else -1)
+}
+
+/// Whether so many more go into some room; or, if `moved` is not below 0, twice as many as that and they are together.
+fn has_room(room: int, more: int, moved: int) -> bool {
+    if moved < 0 then more <= room else more <= room / 2 - moved
+}
