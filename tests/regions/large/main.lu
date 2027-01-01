@@ -7,6 +7,9 @@
 //!     main given N       N attributes of as many names on one element, each added twice
 //!     main lacked N      N names that are lacked, each twice
 //!     main puts N BYTES  one value of so many bytes, put on N elements
+//!     main edge          with places of 16 bits: as many nodes, and as many bytes, as fit; and attributes that must move
+//!     main cut N         how much memory a guess of N of everything takes, which is more than places of 16 bits can count
+//!     main past WHAT     one node (1) or one byte (2) more than fits, which is a trap
 //!     main come N LIVE   N notes that come and go, LIVE of them at a time
 
 use thicket.names
@@ -206,6 +209,76 @@ fn puts(n: int, size: int) {
     print("{added} put, {document.value_to(d, v) - document.value_from(d, v)} bytes, {sound(d)}")
 }
 
+/// A text that grows by a byte for as long as that fits, and behind it if asked one more.
+fn fill(mut d: document.Doc, more: bool) -> int {
+    let src = copy "a".bytes()
+    let t = document.text(mut d, src, 0, 1)
+    while document.fits(d, 0, 0, 1, t) { document.text_more(mut d, t, src, 0, 1) }
+    if more { document.text_more(mut d, t, src, 0, 1) }
+    t
+}
+
+fn crowd(mut d: document.Doc, more: bool) {
+    let src = copy "a".bytes()
+    while document.fits(d, 1, 0, 1, 0) { let _ = document.text(mut d, src, 0, 1) }
+    if more { let _ = document.text(mut d, src, 0, 0) }
+}
+
+fn edge() {
+    region nodes {
+        var d = document.doc(names.no_guess())
+        crowd(mut d, false)
+        print("{document.count(d)} nodes, {d.text.len} bytes, {sound(d)}")
+    }
+    region bytes {
+        var d = document.doc(names.no_guess())
+        let t = fill(mut d, false)
+        let src = copy "".bytes()
+        let e = document.doctype(mut d, names.EMPTY, src, 0, 0, -1, -1)
+        let p = document.public_id(d, e)
+        let said = if p.from >= 0 && p.from == p.to && document.system_id(d, e).from == -1 {
+            "an empty identifier is there"
+        } else {
+            "{p.from} {p.to}"
+        }
+        print("{document.text_to(d, t) - document.text_from(d, t)} bytes, {sound(d)}, {said}")
+    }
+    region attributes {
+        var d = document.doc(names.no_guess())
+        var b = document.builder(d)
+        let src = copy "v".bytes()
+        for i in 1..65533 {
+            let e = document.element(mut d, names.P)
+            document.attribute_add(mut d, mut b, e, names.AT_CLASS, src, 0, 1)
+            // The first element must move to get one more, and the last one need not.
+            if i >= 65531 { print("{document.fits(d, 0, 1, 1, i)} {document.fits(d, 0, 1, 1, 1)}") }
+        }
+    }
+}
+
+fn cut(n: int) {
+    region page {
+        let before = region_bytes(page)
+        var d = document.doc(names.Guess { nodes: n, attributes: n, values: n, bytes: n })
+        let held = region_bytes(page) - before
+        // Six places and two bytes for each node, two places for an attribute and for a value, and a byte.
+        let most = 65535 * (10 * place.bytes(1) + 3) + 8192
+        print(
+            if held >= 65535 && held <= most && document.count(d) == 1 {
+                "within"
+            } else {
+                "{held} held, at most {most}"
+            },
+        )
+    }
+}
+
+fn past(what: int) {
+    var d = document.doc(names.no_guess())
+    if what == 1 { crowd(mut d, true) } else { let _ = fill(mut d, true) }
+    print("{document.count(d)} nodes, {d.text.len} bytes")
+}
+
 fn main() -> int {
     let args = env_args()
     let n = args[1].to_int() else 0
@@ -213,6 +286,9 @@ fn main() -> int {
         match args[0] {
             "deep" => deep(n),
             "wide" => wide(n),
+            "edge" => edge(),
+            "cut" => cut(n),
+            "past" => past(n),
             "given" => given(n),
             "lacked" => lacked(n),
             "puts" => puts(n, args[2].to_int() else 1),

@@ -5,6 +5,10 @@ attribute.many.wide native release
 attribute.put-steps.narrow native release
 attribute.put-steps.tiny native release
 attribute.put-steps.wide native release
+grow.fits-at-the-edge.tiny native release
+grow.guess-cut.tiny native release
+grow.past-the-edge.bytes.tiny native release
+grow.past-the-edge.nodes.tiny native release
 hold.guessed-1000.narrow native release
 hold.guessed-1000.tiny native release
 hold.guessed-1000.wide native release

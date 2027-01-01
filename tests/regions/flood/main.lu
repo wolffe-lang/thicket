@@ -13,6 +13,8 @@
 //!     main parting N WAY the N keys of `missing` with four bytes behind them that a build takes for their hash, chosen in one of nine ways
 //!     main guessed N G   N values in a document for which G were guessed
 //!     main puts N BYTES  one value of so many bytes, put on N elements
+//!     main more N        a text that gets N bytes, one by one, with another text made behind it each time
+//!     main turned N      two texts that get N bytes each, by turns
 //!     main lacks N       N pairs of what and name
 //!
 //! It is built from a copy in which each step writes a character to the error stream. After every call this program writes what the call was and ends the
@@ -356,6 +358,39 @@ fn puts(n: int, size: int) {
     print("{wrong} wrong, {sound(d)}, {builder_sound(d, b)}")
 }
 
+/// How many of a text's bytes are not those that were given to it in turn.
+fn unlike(d: document.Doc, t: int, n: int) -> int {
+    let from = document.text_from(d, t)
+    var wrong = if document.text_to(d, t) - from == n then 0 else 1
+    for i in 0..document.text_to(d, t) - from {
+        if document.byte_at(d, from + i) as int != 97 + i % 26 { wrong += 1 }
+    }
+    wrong
+}
+
+fn growing(n: int, both: bool) {
+    var d = document.doc(names.no_guess())
+    let src = copy "abcdefghijklmnopqrstuvwxyz".bytes()
+    let t = document.text(mut d, src, 0, 0)
+    let u = document.text(mut d, src, 0, 0)
+    for i in 0..n {
+        document.text_more(mut d, t, src, i % 26, i % 26 + 1)
+        eprint_raw("w\n")
+        if both {
+            document.text_more(mut d, u, src, i % 26, i % 26 + 1)
+            eprint_raw("w\n")
+        } else {
+            let _ = document.text(mut d, src, 0, 1)
+            eprint_raw("w\n")
+        }
+    }
+    var wrong = unlike(d, t, n)
+    if both { wrong += unlike(d, u, n) }
+    // A text takes at most four times its length.
+    if d.text.len > 8 * n { wrong += 1 }
+    print("{wrong} wrong, {sound(d)}")
+}
+
 fn lacked(n: int) {
     var d = document.doc(names.no_guess())
     for turn in 0..2 {
@@ -385,6 +420,8 @@ fn main() -> int {
             "parting" => parting(n, args[2].to_int() else 0),
             "guessed" => guessed(n, args[2].to_int() else 0),
             "puts" => puts(n, args[2].to_int() else 0),
+            "more" => growing(n, false),
+            "turned" => growing(n, true),
             "growth" => growth(n, args[2].to_int() else 0),
             _ => lacked(n),
         }
