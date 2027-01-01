@@ -1,0 +1,273 @@
+#!/usr/bin/env python3
+"""The proof that two forms of a document live in one program, and that the ordinary one does not pay for the other: the row `region.two-widths`.
+
+    python3 -I tools/check-widths [--nodes SMALL LARGE] [--part answers|counts] [--one-unit] [--json FILE]
+
+It builds programs from the small document in bench/narrow and the other forms that tools/make-wide makes of it: the forms of 32 and 64 bits
+together, and those of 16 and 32, whose edge can be reached. Seven things must hold, each in the default build and in the release build where the
+two can differ:
+
+    1  both pairs build, and both forms run in one program, one after the other and one inside of the other
+    2  16 and 32: 65,000 nodes open in the small form; it refuses 70,000, and the large one takes them, from the same source in the same run
+    3  both forms give the same tree
+    4  32 and 64: the region of each holds what its widths make, and no more than 8 KiB beside that
+    5  32 and 64: for each node the ordinary form takes no more than 1 in 100 more instructions in the program with both forms than in one that has
+       it alone, to build and to walk; and no call to a function of place.lu is left in either release program
+    6  the same when each changing call is made from inside of a shorter region
+    7  a caller outside of both forms has one open inside of the other, in either order, and uses both
+
+`wolf build --release` splits a program into up to eight units, and a call from one to another is never inlined. So which calls are left depends on what
+else is in the program. With --one-unit the release programs of point 5 are built as one unit, which the compiler offers for that.
+
+The trees are compared with those that this tool makes of the same sources. What a program costs to start falls out of the counts, since they are
+taken at two sizes. Beside the two programs of point 5 stands a third, recorded and not judged: it has the ordinary form and, in place of the wide one, as
+large a module of the same width. What it costs more than the first does not come from the second width. The sizes of the programs and the time that building them takes are recorded and not judged.
+"""
+import argparse
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import forms  # noqa: E402
+import steps  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+WORK = ROOT / ".work" / "widths"
+EDGE = (("thicket.narrow.", "thicket.tests.tiny."), ("thicket.wide.", "thicket.narrow."))
+# Bytes for each node, by width: six places and the marks.
+EACH = {16: 14, 32: 26, 64: 50}
+BESIDE = 8192
+MORE = 1.01
+SMALL = b"<h<ttitle>><b<pone <etwo> three><pfour>><r>"
+
+
+def source(nodes, room):
+    """A source of exactly so many nodes, the root counted, with exactly so many bytes of text."""
+    out, made, left = [b"<b"], 2, room
+    length = max(1, room // ((nodes - 2) * 5 // 11))
+    while made + 11 < nodes:
+        out.append(b"<s" + 5 * (b"<p" + b"abcdefghij"[:length] + b">") + b">")
+        left -= 5 * length
+        made += 11
+    out.append(b"<r>" * (nodes - made - 1) + b"x" * left + b">")
+    if left <= 0:
+        raise SystemExit("FAIL there is no room for the last text")
+    return b"".join(out)
+
+
+class Tree:
+    """The second way: what a source means, worked out without thicket."""
+
+    def __init__(self, src):
+        self.said, self.kids, self.up = [b""], [[]], [0]
+        self.text = self.sum = top = 0
+        for m in re.finditer(rb"<(.)|(>)|([^<>]+)", src, re.S):
+            if m[2]:
+                top = self.up[top]
+            elif m[1]:
+                top = self.add(top, b"<" + m[1] + b">", ord(m[1]))
+            else:
+                self.add(top, b'"' + m[3] + b'"', len(m[3]))
+                self.text += len(m[3])
+
+    def add(self, top, said, number):
+        self.said.append(said)
+        self.kids.append([])
+        self.up.append(top)
+        self.sum += number
+        n = len(self.said) - 1
+        self.kids[top].append(n)
+        return n
+
+    def dump(self):
+        out, todo = [], [(x, 0) for x in reversed(self.kids[0])]
+        while todo:
+            n, deep = todo.pop()
+            out.append(b"  " * deep + self.said[n] + b"\n")
+            todo += [(x, deep + 1) for x in reversed(self.kids[n])]
+        return b"".join(out)
+
+    def hung(self, count):
+        for i in range(count):
+            self.add(i, b"<%c>" % (65 + i % 26), 65 + i % 26)
+        return self
+
+
+def built(home, *how):
+    """Builds a program; answers it and how long that took."""
+    out = home / ("release.bin" if "--release" in how else "native.bin")
+    begun = time.monotonic()
+    got = subprocess.run([forms.WOLF, "build", "--no-cache", "--deny-warnings", "--error-limit=0", *how, "main.lu", "-o", out.name],
+                         cwd=home, capture_output=True, text=True)
+    if got.returncode != 0:
+        print(got.stdout + got.stderr)
+        raise SystemExit(f"FAIL point 1: {home.name} {' '.join(how)} does not build")
+    return out, time.monotonic() - begun
+
+
+def told(out):
+    """What a program of tests/widths said: each line, and the tree behind it if it has one."""
+    at, got = 0, []
+    while at < len(out):
+        end = out.index(b"\n", at)
+        line, at = out[at:end].decode(), end + 1
+        tree = b""
+        if m := re.search(r" dump (\d+)$", line):
+            size = int(m[1])
+            tree, at, line = out[at:at + size], at + size, line[:m.start()]
+        got.append((line, tree))
+    return got
+
+
+class Gate:
+    def __init__(self):
+        self.bad = 0
+
+    def __call__(self, point, good, what):
+        self.bad += not good
+        print("PASS" if good else "FAIL", f"point {point}: {what}", flush=True)
+        return good
+
+
+def answers(gate, pair, widths, sources, engine, out):
+    """Points 1, 2, 3, 4, 6 and 7, as far as one pair shows them."""
+    if not gate(1, out is not None, f"{pair} {engine}: both forms run in one program"):
+        return
+    said = told(out)
+    width = dict(zip(("less", "more"), widths))
+    for inside in ("false", "true"):
+        point = 6 if inside == "true" else None
+        which = f"{pair} {engine} inside={inside}"
+        for i, src in enumerate(sources):
+            tree = Tree(src)
+            nodes, want = len(tree.said), tree.dump()
+            fits = max(nodes, tree.text) <= 2 ** widths[0] - 1
+            head = f"source={i} inside={inside} form="
+            mine = [(x.removeprefix(head), y) for x, y in said if x.startswith(head)]
+            took = [re.match(r"\w+( refused)?", x)[0] for x, _ in mine]
+            should = ["less refused", "more"] if not fits else ["less", "more"] if i == 0 else ["less"]
+            gate(point or 2, took == should, f"{which}: {nodes} nodes, {tree.text} bytes of text: {', then '.join(took)}")
+            trees = [(x, y) for x, y in mine if "refused" not in x]
+            right = bool(trees) and all(y == want and f" nodes={nodes} text={tree.text} " in x and x.endswith(f" sum={tree.sum}") for x, y in trees)
+            gate(point or 3, right, f"{which}: {nodes} nodes: trees of {len(want)} bytes from {' and '.join(x.split()[0] for x, _ in trees)}")
+            if engine != "checked":
+                for x, _ in trees:
+                    each = EACH[width[x.split()[0]]]
+                    held, need = int(re.search(r" held=(-?\d+) ", x)[1]), each * nodes + tree.text
+                    gate(point or 4, need <= held <= need + BESIDE,
+                         f"{which}: {nodes} nodes of {each} bytes and {tree.text} bytes of text make {need}; the region holds {held}")
+        plain, changed = Tree(sources[0]).hung(20), Tree(sources[0]).hung(20)
+        changed.add(0, b"<Z>", 90)
+        for inner, outer in (("less", "more"), ("more", "less")):
+            want = [(f"nested inside={inside} form={inner} in={outer} sum=0", plain.dump()),
+                    (f"nested inside={inside} form={outer} around={inner} sum={changed.sum}", changed.dump())]
+            at = said.index(want[0]) if want[0] in said else -1
+            gate(point or 7, at >= 0 and said[at:at + 2] == want, f"{which}: {inner} open inside of {outer}, and both used by turns")
+
+
+def calls(binary):
+    """The functions of a program that call one of place.lu, each as often as it does, and how many calls to functions of thicket there are."""
+    tool = shutil.which("objdump") or shutil.which("llvm-objdump")
+    if not tool:
+        raise SystemExit("FAIL point 5: there is no objdump to read the machine code with")
+    text = subprocess.run([tool, "-d", "--no-show-raw-insn", binary], capture_output=True, text=True, check=True).stdout
+    within, left, every = "", [], 0
+    for line in text.splitlines():
+        if m := re.match(r"[0-9a-f]+ <(.*)>:$", line):
+            within = m[1]
+        elif (m := re.search(r"\s(?:callq?|jmpq?|bl|b)\s.*<([^>+]+)>", line)) and "thicket." in m[1]:
+            every += 1
+            left += [within.lstrip("_").removeprefix("W").split("$")[0]] if ".place." in m[1] else []
+    return left, every
+
+
+def show_answers(gate):
+    text = (ROOT / "tests/widths/main.lu").read_text()
+    edge = text
+    for old, new in EDGE:
+        if edge.count(f"use {old}") != 1:
+            raise SystemExit(f"FAIL tests/widths/main.lu does not use {old} once")
+        edge = edge.replace(f"use {old}", f"use {new}")
+    sources = [SMALL, source(65000, 60000), source(70000, 60000)]
+    for pair, widths, said in (("16+32", (16, 32), edge), ("32+64", (32, 64), text)):
+        home = forms.program(WORK, pair, said)
+        for i, src in enumerate(sources):
+            (home / str(i)).write_bytes(src)
+        for engine, how in (("native", ()), ("release", ("--release",))):
+            binary, _ = built(home, *how)
+            got = subprocess.run([binary, *map(str, range(len(sources)))], cwd=home, capture_output=True)
+            if got.returncode != 0:
+                print(got.stderr.decode(errors="replace")[-800:])
+            answers(gate, pair, widths, sources, engine, got.stdout if got.returncode == 0 else None)
+        got = subprocess.run([forms.WOLF, "conform-run", "main.lu", "--json", "--checked", *("--argv-hex=" + x.encode().hex() for x in ("main", "0"))],
+                             cwd=home, capture_output=True, text=True)
+        said = json.loads(got.stdout.splitlines()[-1]) if got.stdout else {}
+        # The record holds only the beginning of a long output, and a digest of all of it.
+        whole = said.get("stdout_sha256") == hashlib.sha256((said.get("stdout_inline") or "").encode()).hexdigest()
+        good = said.get("verdict") == "exit(0)" and whole
+        if not good:
+            print(got.stdout[-400:], got.stderr[-800:])
+        answers(gate, pair, widths, sources[:1], "checked", said["stdout_inline"].encode() if good else None)
+
+
+def show_counts(gate, few, many, how):
+    programs, record = {}, {}
+    both = (ROOT / "bench/both/main.lu").read_text()
+    texts = {"alone": (ROOT / "bench/alone/main.lu").read_text(), "both": both, "beside": both.replace("use thicket.wide.columns as", "use thicket.narrow.records as")}
+    for name, text in texts.items():
+        home = forms.program(WORK, name, text)
+        release, took = built(home, *how)
+        programs[name] = (home, release)
+        left, every = calls(release)
+        record[name] = {"bytes": release.stat().st_size, "seconds": round(took, 2), "calls": left}
+        print(f"RECORD {name}: the release program has {release.stat().st_size} bytes and took {took:.1f} s to build")
+        if name == "beside":
+            print(f"RECORD beside: {len(left)} calls to functions of place.lu, in {', '.join(sorted(set(left))) or 'no function'}")
+            continue
+        gate(5, not left and every > 0, f"{name}: {len(left)} calls to functions of place.lu among {every} to functions of thicket, in {', '.join(sorted(set(left))) or 'no function'}")
+    for what in ("build", "inside", "walk"):
+        got = []
+        for name, form in (("alone", "narrow"), ("both", "narrow"), ("both", "wide"), ("beside", "narrow")):
+            home, binary = programs[name]
+            try:
+                took = [steps.spent([binary, form, what], n, home, what == "walk") for n in (few, many)]
+            except steps.NotCounted as e:
+                print(f"SKIP point 5, and 6 as far as it counts: {e}. This is no pass")
+                return record
+            got.append((took[1] - took[0]) / (many - few))
+            record[f"{what} {name} {form}"] = {"nodes": [few, many], "counts": took, "each": got[-1]}
+        alone, both, wide, beside = got
+        gate(6 if what == "inside" else 5, 0 < both <= alone * MORE,
+             f"{what}: {both:.3f} instructions for a node with both forms in the program and {alone:.3f} with one, "
+             f"{100 * (both / alone - 1):+.3f} in 100")
+        print(f"RECORD {what}: the wide form takes {wide:.3f} for a node, and the ordinary one beside a second module of its own width {beside:.3f}")
+    return record
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--nodes", nargs=2, type=int, default=[100000, 1000000])
+    p.add_argument("--part", choices=("answers", "counts"))
+    p.add_argument("--one-unit", action="store_true")
+    p.add_argument("--json", type=Path)
+    a = p.parse_args()
+    gate, record = Gate(), {}
+    forms.stage(WORK)
+    if a.part != "counts":
+        show_answers(gate)
+    if a.part != "answers":
+        record = show_counts(gate, *a.nodes, ["--release", *(["--one-unit"] if a.one_unit else [])])
+    if a.json:
+        a.json.write_text(json.dumps(record, indent=1) + "\n")
+    print("RED" if gate.bad else "GREEN", "region.two-widths")
+    return 1 if gate.bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

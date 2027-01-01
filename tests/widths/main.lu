@@ -1,0 +1,157 @@
+//! A caller outside of two forms, as the module that opens documents will be: it has both of them in one program. `tools/check-widths` runs it
+//! for the forms of 32 and 64 bits as it stands, and for those of 16 and 32 with these two lines changed.
+//!
+//!     main FILE ...        each file is a source as `read` in bench/narrow/columns/work.lu has it
+//!
+//! It says which form took each source, and gives its tree, which the tool compares with its own.
+
+use thicket.narrow.columns as less
+use thicket.wide.columns as more
+
+/// How many nodes and how many bytes of text a source has.
+fn extent(src: List[byte]) -> (int, int) {
+    var nodes: int = 1, bytes: int = 0
+    var at: int = 0
+    while at < src.len {
+        let b = src[at] as int
+        at += 1
+        if b == 62 then continue
+        nodes += 1
+        if b == 60 {
+            at += 1
+            continue
+        }
+        bytes += 1
+        while at < src.len && src[at] as int != 60 && src[at] as int != 62 {
+            at += 1
+            bytes += 1
+        }
+    }
+    (nodes, bytes)
+}
+
+fn say(head: str, out: List[byte]) {
+    print("{head} dump {out.len}")
+    fs_write_chunk(1, out) else |_| { os_exit(3) }
+}
+
+/// Opens a source in the smaller form, and in the larger one if that says no. Which one it was is the only thing that is asked twice.
+fn open(name: str, src: List[byte], inside: bool) {
+    let (nodes, bytes) = extent(src)
+    var fitted = false
+    region page {
+        let before = region_bytes(page)
+        var d = less.doc(nodes, bytes)
+        fitted = less.read(mut d, src, inside)
+        let held = region_bytes(page) - before
+        if fitted {
+            var out = List[byte]()
+            less.dump(d, mut out)
+            say(
+                "{name} inside={inside} form=less nodes={less.count(d)} text={bytes} held={held} sum={less.walk(d)}",
+                out,
+            )
+        } else {
+            print("{name} inside={inside} form=less refused at {less.count(d)}")
+        }
+    }
+    if fitted then return
+    region page {
+        let before = region_bytes(page)
+        var d = more.doc(nodes, bytes)
+        fitted = more.read(mut d, src, inside)
+        let held = region_bytes(page) - before
+        assert(fitted)
+        var out = List[byte]()
+        more.dump(d, mut out)
+        say(
+            "{name} inside={inside} form=more nodes={more.count(d)} text={bytes} held={held} sum={more.walk(d)}",
+            out,
+        )
+    }
+}
+
+/// The larger form alone, for a source that the smaller one takes too.
+fn open_large(name: str, src: List[byte], inside: bool) {
+    let (nodes, bytes) = extent(src)
+    region page {
+        let before = region_bytes(page)
+        var d = more.doc(nodes, bytes)
+        assert(more.read(mut d, src, inside))
+        let held = region_bytes(page) - before
+        var out = List[byte]()
+        more.dump(d, mut out)
+        say(
+            "{name} inside={inside} form=more nodes={more.count(d)} text={bytes} held={held} sum={more.walk(d)}",
+            out,
+        )
+    }
+}
+
+/// One form's region inside of the other's, and both documents read, changed and read again by turns while both are open.
+fn less_in_more(src: List[byte], inside: bool) {
+    region outer {
+        var a = more.doc(0, 0)
+        region inner {
+            var b = less.doc(0, 0)
+            assert(more.read(mut a, src, inside) && less.read(mut b, src, inside))
+            for i in 0..20 {
+                let x = more.element(mut a, 65 + i % 26)
+                let y = less.element(mut b, 65 + i % 26)
+                more.append(mut a, i, x)
+                less.append(mut b, i, y)
+            }
+            var out = List[byte]()
+            less.dump(b, mut out)
+            say("nested inside={inside} form=less in=more sum={more.walk(a) - less.walk(b)}", out)
+        }
+        let z = more.element(mut a, 90)
+        more.append(mut a, 0, z)
+        var out = List[byte]()
+        more.dump(a, mut out)
+        say("nested inside={inside} form=more around=less sum={more.walk(a)}", out)
+    }
+}
+
+fn more_in_less(src: List[byte], inside: bool) {
+    region outer {
+        var a = less.doc(0, 0)
+        region inner {
+            var b = more.doc(0, 0)
+            assert(less.read(mut a, src, inside) && more.read(mut b, src, inside))
+            for i in 0..20 {
+                let x = less.element(mut a, 65 + i % 26)
+                let y = more.element(mut b, 65 + i % 26)
+                less.append(mut a, i, x)
+                more.append(mut b, i, y)
+            }
+            var out = List[byte]()
+            more.dump(b, mut out)
+            say("nested inside={inside} form=more in=less sum={less.walk(a) - more.walk(b)}", out)
+        }
+        let z = less.element(mut a, 90)
+        less.append(mut a, 0, z)
+        var out = List[byte]()
+        less.dump(a, mut out)
+        say("nested inside={inside} form=less around=more sum={less.walk(a)}", out)
+    }
+}
+
+fn main() -> int {
+    var turn: int = 0
+    for path in env_args() {
+        region source {
+            let src = fs_read_bytes(path) else |_| { return 2 }
+            for inside in [false, true] {
+                open("source={turn}", src, inside)
+                if turn == 0 {
+                    open_large("source={turn}", src, inside)
+                    less_in_more(src, inside)
+                    more_in_less(src, inside)
+                }
+            }
+        }
+        turn += 1
+    }
+    0
+}
