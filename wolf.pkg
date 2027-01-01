@@ -1,0 +1,8 @@
+pkg {
+    name:    "wolffe/thicket",
+    version: "0.0.0",
+    edition: "1",
+
+    // Its modules reach nothing outside of memory.
+    capabilities: [],
+}
