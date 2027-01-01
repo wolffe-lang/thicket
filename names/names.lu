@@ -13,17 +13,29 @@ pub fn to_of(name: int) -> int {
 }
 
 fn place(i: int) -> int {
-    (digit(3 * i) * 64 + digit(3 * i + 1)) * 64 + digit(3 * i + 2)
+    let places = PLACES
+    (digit(places.bytes()[3 * i]) * 64 + digit(places.bytes()[3 * i + 1])) * 64 +
+        digit(places.bytes()[3 * i + 2])
 }
 
-fn digit(i: int) -> int {
-    let places = PLACES
-    let b = places.bytes()[i] as int
+fn digit(d: byte) -> int {
+    let b = d as int
     if b >= 97 then return b - 61
     if b == 95 then return 63
     if b >= 65 then return b - 55
     if b >= 48 then return b - 48
     62
+}
+
+/// A number below 2 to the 32 that is made of some bytes and of `begin`.
+pub(pkg) fn hash(src: List[byte], from: int, to: int, begin: int) -> int {
+    var h = begin as u64 as wrapping[u64]
+    for i in from..to {
+        // step if (i - from) % 8 == 0
+        h = (h ^ src[i] as int as u64 as wrapping[u64]) * 11400714819323198485
+    }
+    h = (h ^ h >> 32) * 11400714819323198485
+    (h >> 32) as int
 }
 
 /// The namespace of a name of the list: one of the `IN_` numbers.
@@ -38,11 +50,82 @@ pub fn space_of(name: int) -> int {
     IN_XMLNS
 }
 
-/// The number of a name of the list in one of the `IN_` namespaces, or -1.
-pub fn find(space: int, src: List[byte], from: int, to: int) -> int { -7 }
+/// The first name of a namespace, in the order of their numbers.
+fn first_of(space: int) -> int {
+    if space <= IN_NONE then return 0
+    if space == IN_HTML then return FIRST_HTML
+    if space == IN_SVG then return FIRST_SVG
+    if space == IN_MATHML then return FIRST_MATHML
+    if space == IN_XLINK then return FIRST_XLINK
+    if space == IN_XML then return FIRST_XML
+    if space == IN_XMLNS then return FIRST_XMLNS
+    COUNT
+}
+
+/// Below 0, 0 or above it, as a name of the list comes before some bytes, is the same, or comes behind them.
+fn order(name: int, src: List[byte], from: int, to: int) -> int {
+    let list = LIST
+    let begin = place(name)
+    let size = place(name + 1) - begin
+    var i: int = 0
+    while i < size && i < to - from {
+        // step if i % 8 == 0
+        let gap = list.bytes()[begin + i] as int - src[from + i] as int
+        if gap != 0 then return gap
+        i += 1
+    }
+    size - (to - from)
+}
+
+/// The number of a name of the list in one of the `IN_` namespaces, or -1. Those of a namespace are in the order of their bytes, so it goes by halves; the
+/// three that stand alone are behind those without a namespace.
+pub fn find(space: int, src: List[byte], from: int, to: int) -> int {
+    if space < IN_NONE || space > IN_XMLNS then return -1
+    var low = first_of(space)
+    var high = if space == IN_NONE then DOCTYPE_HTML else first_of(space + 1)
+    while low < high {
+        // step
+        let middle = (low + high) / 2
+        let o = order(middle, src, from, to)
+        if o == 0 then return middle
+        if o < 0 { low = middle + 1 } else { high = middle }
+    }
+    if space == IN_NONE {
+        for name in DOCTYPE_HTML..FIRST_HTML {
+            if order(name, src, from, to) == 0 then return name
+        }
+    }
+    -1
+}
 
 /// The namespace with an address: one of the `IN_` numbers, or -1 for any other. An empty address is that of no namespace.
-pub fn namespace_of(src: List[byte], from: int, to: int) -> int { -7 }
+pub fn namespace_of(src: List[byte], from: int, to: int) -> int {
+    if from == to then return IN_NONE
+    for space in IN_HTML..IN_XMLNS + 1 {
+        if is_same(address(space), src, from, to) then return space
+    }
+    -1
+}
+
+/// The address of one of the `IN_` namespaces, as the Infra standard lists them.
+pub(pkg) fn address(space: int) -> str {
+    if space == IN_HTML then return "http://www.w3.org/1999/xhtml"
+    if space == IN_SVG then return "http://www.w3.org/2000/svg"
+    if space == IN_MATHML then return "http://www.w3.org/1998/Math/MathML"
+    if space == IN_XLINK then return "http://www.w3.org/1999/xlink"
+    if space == IN_XML then return "http://www.w3.org/XML/1998/namespace"
+    if space == IN_XMLNS then return "http://www.w3.org/2000/xmlns/"
+    ""
+}
+
+/// Whether some bytes are just those of `s`.
+pub(pkg) fn is_same(s: str, src: List[byte], from: int, to: int) -> bool {
+    if s.len != to - from then return false
+    for i in 0..s.len {
+        if s.bytes()[i] != src[from + i] then return false
+    }
+    true
+}
 
 /// No idea of a document's size: its tables begin with next to no room, and grow.
 pub fn no_guess() -> Guess { Guess { nodes: 0, attributes: 0, values: 0, bytes: 0 } }
