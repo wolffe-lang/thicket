@@ -81,13 +81,13 @@ element @P
 append 7 1
 ! append
 
-[trap.append-the-document]
+[trap.append-document]
 element @P
 = 1
 append 1 0
 ! append
 
-[trap.append-a-fragment]
+[trap.append-fragment]
 fragment
 = 1
 append 0 1
@@ -226,3 +226,70 @@ set_mode 3
 [trap.dump-no-node]
 dump 4
 !
+
+[trap.append-fragment-with-host]
+element @TEMPLATE
+= 1
+fragment
+= 2
+set_content 1 2
+append 0 2
+! append
+
+[trap.insert-fragment]
+element @P
+= 1
+append 0 1
+fragment
+= 2
+insert 0 2 1
+! insert
+
+[trap.insert-document]
+element @P
+= 1
+element @Q
+= 2
+append 1 2
+insert 1 0 2
+! insert
+
+[trap.hang-fragment]
+fragment
+= 1
+hang 0 1 0
+! hang
+
+[trap.hang-document]
+element @P
+= 1
+hang 1 0 0
+! hang
+
+[trap.instruction-no-name]
+instruction 100000 :a
+! instruction
+
+[trap.instruction-below-zero]
+instruction -1 :a
+! instruction
+
+[trap.doctype-no-name]
+doctype 100000 - -
+! doctype
+
+[trap.doctype-below-zero]
+doctype -1 - -
+! doctype
+
+[trap.mode-below-zero]
+set_mode -1
+! set_mode
+
+[trap.content-of-an-svg-name]
+element @SVG_A
+= 1
+fragment
+= 2
+set_content 1 2
+! set_content
