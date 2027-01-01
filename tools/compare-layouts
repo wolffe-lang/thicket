@@ -11,7 +11,7 @@ processor's time, the middle one of so many rounds: only a quiet machine answers
 The programs are built as one unit each, so that no call is left standing only because of how the compiler split the program. With --split they are
 built as `wolf build --release` does it, for the record: then the rule decides nothing.
 
-The rule was set before anything was measured: the layout that is faster at the ancestors wins, if its walk is at most a tenth slower.
+Instructions are judged on Linux and recorded on macOS. The rule was set before anything was measured: the layout that is faster at the ancestors wins, if its walk is at most a tenth slower.
 """
 import argparse
 import json
@@ -109,7 +109,7 @@ def main():
             fast = min(LAYOUTS, key=below.get)
             slow = next(x for x in LAYOUTS if x != fast)
             ratio = walk[fast] / walk[slow] if walk[slow] else 1.0
-            print(f"{'RECORD split' if a.split else 'RULE'} {width} by {kind}: {fast} is ahead at the ancestors, {below[fast]:.4f} to {below[slow]:.4f}, and its walk takes {ratio:.3f} times the other's: "
+            print(f"{'RECORD split' if a.split else 'RECORD' if kind == 'instructions' and sys.platform == 'darwin' else 'RULE'} {width} by {kind}: {fast} is ahead at the ancestors, {below[fast]:.4f} to {below[slow]:.4f}, and its walk takes {ratio:.3f} times the other's: "
                   + (f"{fast} wins" if ratio <= 1.1 else f"{slow} stays"))
     if a.json:
         a.json.write_text(json.dumps(found, indent=1) + "\n")
