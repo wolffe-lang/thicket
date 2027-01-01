@@ -15,6 +15,7 @@
     - thicket's own modules reach no file, process, clock or network, and contain no `unsafe`, `extern` or `import c`.
     - The modules of the package name each other in full (`use thicket.names`).
     - The public names are exactly those tests/public.txt lists.
+    - The rows that skip lupin are exactly those whose program holds both forms: the row `source.skips`.
     - Every file is formatted as `wolf fmt` would.
 """
 import argparse
@@ -144,6 +145,13 @@ def main():
     promised = [x for x in (tree / "tests/public.txt").read_text().split("\n") if x and x[0] != "#"]
     for x in sorted(set(names) ^ set(promised)):
         bad.append(f"{x} is {'not listed' if x in names else 'listed and missing'} in tests/public.txt")
+    skipped, rows = forms.skips(tree), [x for x in (tree / "tests/rows.txt").read_text().split("\n") if x.startswith("region.")]
+    for row in sorted({*skipped, *rows}):
+        both = row in rows and forms.holds_both(forms.source_of(row, tree).read_text())
+        if both != (row in skipped):
+            bad.append(f"source.skips: {row} {'holds both forms and does not skip' if both else 'holds one form and skips'} lupin")
+        elif both and not re.search(r"\bE0306\b.*#\d+", skipped[row]):
+            bad.append(f"source.skips: {row} skips lupin without E0306 and an issue")
     if len(own) < 4:
         bad.append(f"only {len(own)} source files were found")
     got = subprocess.run([forms.WOLF, "fmt", "--check", *files], cwd=tree, capture_output=True, text=True)

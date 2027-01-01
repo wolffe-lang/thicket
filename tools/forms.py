@@ -2,6 +2,7 @@
 other forms too, as tools/make-wide makes them."""
 import importlib.machinery
 import importlib.util
+import re
 import shutil
 from pathlib import Path
 
@@ -24,8 +25,26 @@ def copied(source, home):
     shutil.copytree(source, home, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".*"))
 
 
-def stage(work, tree=ROOT, small=True):
-    """Fills work/thicket, which a program in work/NAME/ names by a link beside it."""
+def source_of(row, tree=ROOT):
+    """The program that a row runs."""
+    if row == "region.two-widths":
+        return tree / "tests/widths/main.lu"
+    return tree / "tests/regions" / row.split(".")[1] / "main.lu"
+
+
+def holds_both(text):
+    """Whether a program uses two forms of a document at once."""
+    return len(set(re.findall(r"(?m)^use thicket\.(narrow|wide|tests\.tiny)\.", text))) > 1
+
+
+def skips(tree=ROOT):
+    """The rows that skip lupin, each with the reason, as tests/skips.txt has them."""
+    return dict(x.split(maxsplit=1) for x in (tree / "tests/skips.txt").read_text().split("\n") if x and x[0] != "#")
+
+
+def stage(work, tree=ROOT, small=True, wide="64"):
+    """Fills work/thicket, which a program in work/NAME/ names by a link beside it. With `wide="32"` a second copy of the ordinary form stands in the
+    place of the wide one."""
     home = work / "thicket"
     shutil.rmtree(work, ignore_errors=True)
     home.mkdir(parents=True)
@@ -35,7 +54,7 @@ def stage(work, tree=ROOT, small=True):
     if small:
         copied(tree / "bench/narrow", home / "narrow")
         shutil.copy(home / "narrow/columns/work.lu", home / "narrow/records/work.lu")
-    for width in ("64", "16"):
+    for width in (wide, "16"):
         tool("make-wide").make(home, width)
     return home
 

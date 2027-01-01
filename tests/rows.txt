@@ -1,7 +1,9 @@
-# Every row. tools/check-rows runs all of them but `region.two-widths`, which is tools/check-widths.
+# Every row. tools/check-rows runs all of them but `region.two-widths`, which is tools/check-widths, and `source.skips`, which is in
+# tools/check-source.
 region.chapters
 region.document
 region.gives-back.narrow
 region.gives-back.tiny
 region.gives-back.wide
 region.two-widths
+source.skips

@@ -1,0 +1,3 @@
+# The rows that do not run on lupin, each with the reason: those whose program holds both forms, and no others. tools/check-source holds the list to that:
+# the row `source.skips`.
+region.two-widths E0306, two modules of one last name in one program, wolf-interp#485
