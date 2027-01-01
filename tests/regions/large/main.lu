@@ -1,0 +1,131 @@
+//! What must hold however deep or wide a tree is, and however many rare facts it has.
+//!
+//!     main deep N        N elements, each below the one before, and N more, each above the one before
+//!     main wide N        N elements below the document, hung behind the last and before the first by turns; then all are taken out
+//!     main many N ORDER  a note on each of N elements; ORDER goes from one to the next
+//!     main come N LIVE   N notes that come and go, LIVE of them at a time
+
+use thicket.names
+use thicket.narrow.doc as document
+use thicket.narrow.place
+
+fn sound(d: document.Doc) -> str { if document.check(d).len == 0 then "sound" else "broken" }
+
+/// How many nodes the walk from `top` meets, and a number that depends on their order.
+fn walk(d: document.Doc, top: int) -> str {
+    var n = top
+    var count: int = 0
+    var mark: int = 0
+    while n != 0 || count == 0 {
+        count += 1
+        mark = (mark * 31 + n) % 1000003
+        n = document.following(d, n, top)
+    }
+    "{count} {mark}"
+}
+
+fn deep(n: int) {
+    var d = document.doc(names.no_guess())
+    var at: int = 0
+    for _ in 0..n {
+        let e = document.element(mut d, names.P)
+        document.hang(mut d, at, e, 0)
+        at = e
+    }
+    var steps: int = 0
+    while at != 0 && document.element_name(d, at) == names.P {
+        at = document.up(d, at)
+        steps += 1
+    }
+    print("{walk(d, 0)} {steps} {sound(d)}")
+    var root = document.element(mut d, names.P)
+    for _ in 1..n {
+        let e = document.element(mut d, names.P)
+        document.append(mut d, e, root)
+        root = e
+    }
+    document.append(mut d, 0, root)
+    print("{walk(d, root)} {sound(d)}")
+}
+
+fn wide(n: int) {
+    var d = document.doc(names.no_guess())
+    for i in 0..n {
+        let e = document.element(mut d, names.P)
+        if i % 2 == 0 {
+            document.append(mut d, 0, e)
+        } else {
+            document.insert(mut d, 0, e, document.first(d, 0))
+        }
+    }
+    var back: int = 0
+    var mark: int = 0
+    var x = document.last(d, 0)
+    while x != 0 {
+        back += 1
+        mark = (mark * 31 + x) % 1000003
+        x = document.prev(d, x)
+    }
+    print("{walk(d, 0)} {back} {mark} {sound(d)}")
+    for e in 1..n + 1 { document.take_out(mut d, e) }
+    print("{document.first(d, 0)} {walk(d, 0)} {sound(d)}")
+}
+
+/// How many steps all notes together are behind the slots in which the search for them begins.
+fn behind(d: document.Doc) -> int {
+    var bits: int = 0
+    while 1 << bits < d.note_at.len { bits += 1 }
+    var steps: int = 0
+    for at in 0..d.note_at.len {
+        let i = place.number(d.note_at[at])
+        if i == 0 || i == place.IMPOSSIBLE then continue
+        let product: wrapping[u64] = place.number(d.notes[i - 1].node) as u64 as wrapping[u64] *
+            11400714819323198485
+        let begin = (product >> (64 - bits) as wrapping[u64]) as int
+        steps += (at - begin + d.note_at.len) % d.note_at.len
+    }
+    steps
+}
+
+fn many(n: int, order: int) {
+    var d = document.doc(names.no_guess())
+    for _ in 0..n { let _ = document.element(mut d, names.P) }
+    for i in 0..n {
+        let e = (i * order + n) % n + 1
+        document.note_add(mut d, e, 1, e, 0, 0, 0)
+    }
+    var wrong: int = 0
+    for e in 1..n + 1 {
+        let i = document.note_of(d, e, 1)
+        if i < 0 || document.note_field(d, i, 0) != e { wrong += 1 }
+    }
+    print(
+        "{wrong} wrong, {d.notes.len} notes, {d.note_at.len} slots, {behind(d)} steps, {sound(d)}",
+    )
+}
+
+fn come(n: int, live: int) {
+    let nodes: int = 50000
+    var d = document.doc(names.no_guess())
+    for _ in 0..nodes { let _ = document.element(mut d, names.P) }
+    var gone: int = 0
+    for i in 0..n {
+        if i >= live && document.note_drop(mut d, (i - live) % nodes + 1, 1) { gone += 1 }
+        document.note_add(mut d, i % nodes + 1, 1, i % 1000, 0, 0, 0)
+    }
+    print("{gone} gone, {d.noted} in use, {d.notes.len} notes, {d.note_at.len} slots, {sound(d)}")
+}
+
+fn main() -> int {
+    let args = env_args()
+    let n = args[1].to_int() else 0
+    region page {
+        match args[0] {
+            "deep" => deep(n),
+            "wide" => wide(n),
+            "many" => many(n, args[2].to_int() else 1),
+            _ => come(n, args[2].to_int() else 1),
+        }
+    }
+    0
+}

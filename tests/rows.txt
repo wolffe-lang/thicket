@@ -1,9 +1,18 @@
 # Every row, and the engines that it is for. tools/check-rows runs all of them but `region.two-widths`, which is tools/check-widths, and `source.skips`,
 # which is in tools/check-source.
-region.chapters native release checked lupin
+note.come-and-go.narrow native release
+note.come-and-go.tiny native release
+note.come-and-go.wide native release
+note.many.falling.narrow native release
+note.many.falling.wide native release
+note.many.mixed.narrow native release
+note.many.mixed.wide native release
+note.many.rising.narrow native release
+note.many.rising.wide native release
 region.changed-from-inside.narrow native release checked lupin
 region.changed-from-inside.tiny native release checked lupin
 region.changed-from-inside.wide native release checked lupin
+region.chapters native release checked lupin
 region.document native release checked lupin
 region.gives-back.narrow native release checked lupin
 region.gives-back.tiny native release checked lupin
@@ -14,3 +23,7 @@ region.reserve.narrow release
 region.reserve.wide release
 region.two-widths native release checked lupin
 source.skips
+walk.deep-1000000.narrow native release
+walk.deep-1000000.wide native release
+walk.wide-1000000.narrow native release
+walk.wide-1000000.wide native release
