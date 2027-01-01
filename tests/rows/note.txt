@@ -119,3 +119,118 @@ note 9 1
 = 9 0 0 0
 note 10 1
 = none
+
+# Of 16 slots the searches for 1, for 22 and for 43 begin in the same one. So the note of 22 is behind that of 1, and is found also when that one has gone;
+# and a new chain takes the slot that became free.
+[note.past-a-deleted-slot]
+element @P
+= 1
+element @P
+= 2
+element @P
+= 3
+element @P
+= 4
+element @P
+= 5
+element @P
+= 6
+element @P
+= 7
+element @P
+= 8
+element @P
+= 9
+element @P
+= 10
+element @P
+= 11
+element @P
+= 12
+element @P
+= 13
+element @P
+= 14
+element @P
+= 15
+element @P
+= 16
+element @P
+= 17
+element @P
+= 18
+element @P
+= 19
+element @P
+= 20
+element @P
+= 21
+element @P
+= 22
+element @P
+= 23
+element @P
+= 24
+element @P
+= 25
+element @P
+= 26
+element @P
+= 27
+element @P
+= 28
+element @P
+= 29
+element @P
+= 30
+element @P
+= 31
+element @P
+= 32
+element @P
+= 33
+element @P
+= 34
+element @P
+= 35
+element @P
+= 36
+element @P
+= 37
+element @P
+= 38
+element @P
+= 39
+element @P
+= 40
+element @P
+= 41
+element @P
+= 42
+element @P
+= 43
+note_add 1 1 10 0 0 0
+note_add 22 1 20 0 0 0
+note_drop 1 1
+= true
+note 22 1
+= 20 0 0 0
+note 43 1
+= none
+check
+= sound
+note_add 43 1 30 0 0 0
+note 22 1
+= 20 0 0 0
+note 43 1
+= 30 0 0 0
+note 1 1
+= none
+check
+= sound
+note_drop 22 1
+= true
+note 43 1
+= 30 0 0 0
+check
+= sound

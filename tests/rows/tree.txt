@@ -783,3 +783,17 @@ look 7
 append 0 1
 look 1
 = 1 up 0 first 0 last 0 next 0 prev 0 name @TEMPLATE
+
+[tree.move-from-the-document-to-a-loose-node]
+element @P
+= 1
+element @Q
+= 2
+append 0 1
+move_children 0 2
+look 0
+= 0 up 0 first 0 last 0 next 0 prev 0 name -1
+look 1
+= 1 up 2 first 0 last 0 next 0 prev 0 name @P
+check
+= sound
