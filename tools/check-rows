@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the rows.
 
-    python3 -I tools/check-rows [--engine native|release|checked|lupin ...] [--tree DIR] [--row NAME ...]
+    python3 -I tools/check-rows [--engine native|release|checked|lupin ...] [--tree DIR] [--row NAME ...] [--peaks TIMES]
 
     native    the default build
     release   the optimized build
@@ -29,6 +29,8 @@ FORMS = {"narrow": "thicket.narrow.", "wide": "thicket.wide.", "tiny": "thicket.
 # Bytes for each node, by form: six places and the marks.
 EACH = {"narrow": 26, "wide": 50, "tiny": 14}
 SECONDS = 300
+# The most that `region.peak` may say. It has no number yet: until one is agreed on, the row records and passes nothing.
+PEAK_BAR = None
 # Run by a small process of its own: on Linux a program starts with the peak of the one that started it.
 WATCH = """import os, subprocess, sys
 p = subprocess.Popen(sys.argv[1:])
@@ -71,22 +73,40 @@ def run(engine, home, args):
     return (record["verdict"], record.get("stdout_inline") or "") if record else ("no record: " + got.stderr[-300:], "")
 
 
-def peak(home, args):
-    """The most memory that the system saw a program hold."""
-    got = subprocess.run([sys.executable, "-I", "-c", WATCH, home / "release.bin", *args], capture_output=True, text=True, timeout=SECONDS)
-    last = got.stderr.strip().rpartition("peak ")[2]
-    if got.returncode != 0 or not last.isdecimal() or int(last) == 0:
-        raise SystemExit(f"FAIL nothing says how much memory {home.name} held: {got.stderr[-300:]}")
-    return int(last)
+def texts(nodes):
+    """How many bytes of text the document that `build` in bench/narrow describes has."""
+    return 4 * 13 * ((nodes - 3) // 25)
 
 
-def recorded(home, form):
-    """How many documents' memory fifty large ones take, one after the other, as the system sees it: five times over. It shows what the allocator keeps."""
-    nodes = "1000000"
-    one = EACH[form] * int(nodes) + 4 * int(nodes) * 13 // 25
-    got = [(peak(home, ["50", nodes]), peak(home, ["0", nodes])) for _ in range(5)]
-    return (f"fifty documents of {one} bytes held " + ", ".join(f"{(most - none) / one:.4f}" for most, none in got)
-            + " of one at the most; bytes with fifty and with none: " + ", ".join(f"{most} {none}" for most, none in got))
+def peak(home, count, nodes, want):
+    """The most memory in bytes that the system saw a program hold, and what is wrong: on Linux `VmHWM` at its end, on macOS what the system says after it."""
+    got = subprocess.run([sys.executable, "-I", "-c", WATCH, home / "release.bin", str(count), str(nodes)], capture_output=True, text=True, timeout=SECONDS)
+    said, last = got.stdout.split(), got.stderr.strip().rpartition("peak ")[2]
+    if got.returncode != 0 or len(said) != 2 or said[0] != want or not said[1].isdecimal() or not last.isdecimal():
+        return 0, f"{count} documents: got {got.stdout[-200:]!r} {got.stderr[-200:]!r}"
+    bytes_ = int(last) if sys.platform == "darwin" else 1024 * int(said[1])
+    return bytes_, "" if bytes_ > 0 else "nothing says how much memory it held"
+
+
+def peaks(home, form, times):
+    """What fifty large documents, one after the other, hold at the most, by what one of them needs: as many times over as asked. And what is wrong."""
+    nodes = 1000000
+    # 26 N + 8 A + 8 V + T + B, or 50 N + 16 A + 16 V + T + B: this document has no attributes, so there are neither values nor their bytes.
+    need, out = EACH[form] * nodes + texts(nodes), []
+    for _ in range(times):
+        most, wrong = peak(home, 50, nodes, str(chapter(nodes)))
+        none, other = peak(home, 0, nodes, "0")
+        if wrong or other:
+            return "", wrong or other
+        out.append(f"{(most - none) / need:.4f} ({most} less {none})")
+    return f"one document needs {need} bytes; fifty held, in documents: {', '.join(out)}", ""
+
+
+def result(name, wrong):
+    """The word for a run. A row without a bar judges nothing."""
+    if wrong:
+        return "FAIL"
+    return "recorded" if name.startswith("region.peak.") and PEAK_BAR is None else "PASS"
 
 
 def main():
@@ -94,16 +114,18 @@ def main():
     p.add_argument("--engine", action="append", choices=ENGINES)
     p.add_argument("--tree", type=Path, default=ROOT)
     p.add_argument("--row", action="append")
+    p.add_argument("--peaks", type=int, default=1)
     a = p.parse_args()
     forms.stage(WORK, a.tree.resolve())
     table = {"region.document": ("document", "", [], "Literata 735\n"), "region.chapters": ("chapters", "", [], "Literata 34\n")}
     for form in FORMS:
         table[f"region.gives-back.{form}"] = ("gives-back", form, ["50", "100"], f"{chapter(100)} 0 0\n")
         if form != "tiny":
-            table[f"region.peak.{form}"] = ("peak", form, ["50", "1000000"], f"{chapter(1000000)}\n")
-    listed = [x for x in (ROOT / "tests/rows.txt").read_text().split("\n") if x and x[0] != "#"]
+            table[f"region.peak.{form}"] = ("peak", form, [], "")
+    listed = forms.rows(a.tree)
     bad = [f"row {x} is {'not listed' if x in table else 'listed and missing'} in tests/rows.txt"
            for x in sorted((set(table) | {"region.two-widths", "source.skips"}) ^ set(listed))]
+    lines = []
     for x in bad:
         print("FAIL", x)
     ran = 0
@@ -112,23 +134,27 @@ def main():
             continue
         text = (a.tree / "tests/regions" / program / "main.lu").read_text()
         home = forms.program(WORK, name, text.replace(FORMS["narrow"], FORMS[form]) if form else text)
-        for engine in a.engine or ENGINES:
-            if program == "peak" and engine != "release":
-                continue
+        for engine in [x for x in a.engine or ENGINES if x in listed.get(name, [])]:
             if engine == "lupin" and (reason := forms.skips(a.tree).get(name)):
                 print(f"SKIP {name} lupin: {reason}")
                 continue
             ran += 1
             more, wrong = "", build(engine, home) if engine in ("native", "release") else ""
             if not wrong:
-                ended, said = run(engine, home, args)
-                if (ended, said) != ("exit(0)", want):
-                    wrong = f"want {want!r}, got {said[-200:]!r}, {ended}"
-                elif program == "peak":
-                    more = recorded(home, form)
+                if program == "peak":
+                    more, wrong = peaks(home, form, a.peaks)
+                else:
+                    ended, said = run(engine, home, args)
+                    if (ended, said) != ("exit(0)", want):
+                        wrong = f"want {want!r}, got {said[-200:]!r}, {ended}"
             bad += [name] if wrong else []
-            print(": ".join(x for x in (f"{'FAIL' if wrong else 'recorded' if program == 'peak' else 'PASS'} {name} {engine}", more, wrong) if x), flush=True)
-    print("RED" if bad or not ran else "GREEN", f"rows: {ran} runs")
+            print(": ".join(x for x in (f"{result(name, wrong)} {name} {engine}", more, wrong) if x), flush=True)
+            lines.append(result(name, wrong) + " " + name)
+    for name in sorted({x.split()[1] for x in lines if x.startswith("PASS region.peak.")} if PEAK_BAR is None else ()):
+        bad.append(name)
+        print(f"FAIL {name} release: it says PASS, and no bar is written")
+    only = sum(x.startswith("recorded ") for x in lines)
+    print("RED" if bad or not ran else "GREEN", f"rows: {ran - only} runs judged, {only} recorded")
     return 1 if bad or not ran else 0
 
 
