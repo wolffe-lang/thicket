@@ -13,6 +13,7 @@
       sign (but for `ages` and the builder's `hashes`, which are no places), or writes the largest place or the bit "last" as a number.
     - A document's lists are made once, in `doc`, and never replaced, and no function value takes a document.
     - thicket's own modules reach no file, process, clock or network, and contain no `unsafe`, `extern` or `import c`.
+    - `find_name` is called only by those that are listed here with a reason: everybody else asks a builder.
     - The modules of the package name each other in full (`use thicket.names`).
     - tests/regions/changed-from-inside and tests/chain, whose calls all come from inside of a shorter region, make every call that changes a document.
     - The public names are exactly those tests/public.txt lists.
@@ -47,6 +48,8 @@ MADE = {"wide": "64", "tests/tiny": "16"}
 # The largest place and the bit "last" in each form, and the shifts that make them.
 EDGES = {n - d for n in (1 << 16, 1 << 32, 1 << 63) for d in (0, 1)} | {1 << 15, 1 << 31, 1 << 62}
 SHIFTS = {15, 16, 31, 32, 62, 63}
+# Who may call `find_name`, which goes through a document's names one by one: by file, with the reason why no file decides how often it is called.
+ONE_BY_ONE = {}
 REACHES = r"\b(?:fs|os|net|env|time|proc)_\w+|\bread_line\b|\bprint(?:_raw)?\b|\beprint(?:_raw)?\b"
 
 
@@ -137,6 +140,8 @@ def faults(where, text):
             said.append("raw memory or a foreign call")
         if own and where.parts[0] != "bench" and not use and (m := re.search(REACHES, code)):
             said.append(f"reaches outside of memory with `{m[0]}`")
+        if own and re.search(r"(?<!fn )\bfind_name\(", code) and str(where) not in ONE_BY_ONE:
+            said.append("calls `find_name`, which goes through all names, and is not among those who may")
         if on == "doubled":
             if re.match(r"\s*(?:pub(?:\(pkg\))?\s+)?(?:impl|trait)\b", code) or re.search(r"\bfn\s+\w+\s*(?:\[[^]]*\])?\((?:mut |take )?self\b", code):
                 said.append("a method, a trait or an `impl` in a doubled module")

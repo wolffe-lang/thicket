@@ -469,3 +469,10 @@ gate = "rows"
 file = "narrow/doc/dump.lu"
 edits = [["space == names.IN_NONE", "space < names.IN_NONE"]]
 caught-by = ["tree.dump-namespaces"]
+
+[[plant]]
+name = "a name is looked for one by one"
+gate = "source"
+file = "narrow/doc/attributes.lu"
+edits = [["    let found = seek(d, mut b, n, name)\n    let v = value_of(mut d, mut b, src, from, to)\n", "    let found = seek(d, mut b, n, name)\n    let v = value_of(mut d, mut b, src, from, to)\n    if find_name(d, 0, src, from, to) >= 0 { d.changes += 0 }\n"]]
+red = ["calls `find_name`, which goes through all names"]
