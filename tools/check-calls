@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""The row `region.small-calls`: whether an optimized build leaves calls to the smallest functions in the loops that matter, and what that costs.
+
+    python3 -I tools/check-calls [--only-types] [--programs N] [--planted]
+
+What the optimizer leaves standing changes with code that has nothing to do with a loop (wolf-lang#1700). So the same two loops of bench/narrow/tour, a walk
+over a whole document and a search for an ancestor from each node, are built into 13 programs that differ only in functions beside them, which are made here
+from a seed. Counted are, for each program, for the plain release build and for that with `--one-unit`, and for both forms: how many calls to functions of
+`place.lu` are carried out for a node, by valgrind's callgrind, and how many instructions, by tools/steps.py.
+
+Nothing is judged by these figures: the row says `recorded`, and only a run without them fails. It also says whether in any of the programs a loop of the
+plain build has a call for every hundredth node or more, and over a tenth more instructions than the same loop with `--one-unit`. They are counted on Linux
+alone. With --planted `place.number` is spoiled so that it must stay a call, and every loop must then show one call for a node or more, or the counter sees
+nothing. With --only-types every program goes through the compiler without being built."""
+import argparse
+import json
+import random
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import forms  # noqa: E402
+import steps  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+WORK = ROOT / ".work" / "calls"
+SEED = "thicket: code beside the loops, 1"
+PROGRAMS = (0, 1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 20, 24)
+NODES = (20000, 120000)
+
+
+def beside(k):
+    """So many functions that are too large to be taken into their callers."""
+    r, out = random.Random(f"{SEED} {k}"), ["//! Code that has nothing to do with a document."]
+    for i in range(k):
+        lines = [f"        if a % {r.randint(5, 23)} == {r.randint(0, 4)} {{ a += x * {r.randint(2, 99)} }}" for _ in range(r.randint(4, 9))]
+        out.append("\n".join([f"\n/// Work number {i}.", f"pub fn other{i}(xs: List[int]) -> int {{", f"    var a: int = {i}", "    for x in xs {",
+                              f"        a = (a * {r.randint(31, 99)} + x) % 1000003", *lines, "    }", "    a", "}"]))
+    return "\n".join(out) + "\n"
+
+
+def spoil(path, whole):
+    """Makes `number` a function that the optimizer never takes into its caller: where a place is an `int` already the attribute is not enough."""
+    text = path.read_text()
+    found = re.search(r"pub fn number\(p: Place\) -> int \{ (.*) \}\n", text)
+    body = "assert(p as int != 999_999_937)\n    p as int" if whole else found[1]
+    path.write_text(text.replace(found[0], f"#[consttime(public(p))]\npub fn number(p: Place) -> int {{\n    {body}\n}}\n"))
+
+
+def program(k, planted):
+    work = WORK / f"{k}{'-planted' if planted else ''}"
+    tree = forms.stage(work)
+    if planted:
+        for form, whole in (("narrow", False), ("wide", True)):
+            spoil(tree / form / "place/place.lu", whole)
+    text = (ROOT / "bench/calls/main.lu").read_text()
+    if k:
+        (tree / "beside").mkdir()
+        (tree / "beside/beside.lu").write_text(beside(k))
+        text = text.replace("use thicket.names\n", "use thicket.beside\nuse thicket.names\n", 1)
+        calls = "".join(f"    sum += beside.other{i}(few)\n" for i in range(k))
+        text = text.replace("fn others() -> int { 0 }\n", f"fn others() -> int {{\n    let few = [1, 2, 3]\n    var sum: int = 0\n{calls}    sum\n}}\n")
+    return forms.program(work, "main", text)
+
+
+def run(*args, cwd):
+    return subprocess.run([str(x) for x in args], cwd=cwd, capture_output=True, text=True)
+
+
+def carried(home, args):
+    """How many calls to functions of place.lu a program carried out."""
+    out = home / "calls.out"
+    out.unlink(missing_ok=True)
+    got = run("valgrind", "--tool=callgrind", "--compress-strings=no", f"--callgrind-out-file={out}", home / "main.bin", *args, cwd=home)
+    if got.returncode != 0 or not out.exists():
+        raise SystemExit(f"FAIL region.small-calls: callgrind: {got.stderr[-600:]}")
+    count, to = 0, ""
+    for line in out.read_text().splitlines():
+        if line.startswith("cfn="):
+            to = line[4:]
+        elif line.startswith("calls=") and re.search(r"\.place\.\w+", to):
+            count += int(line[6:].split()[0])
+    return count
+
+
+def figures(home, k, planted):
+    """The figures of one program, and what is wrong."""
+    rows = []
+    for how in ((), ("--one-unit",)):
+        got = run(forms.WOLF, "build", "--error-limit=0", "--release", *how, "main.lu", "-o", "main.bin", cwd=home)
+        if got.returncode != 0:
+            raise SystemExit(f"FAIL region.small-calls: program {k} does not build: {(got.stdout + got.stderr)[-1500:]}")
+        for form in ("narrow", "wide"):
+            for what in ("walk", "below"):
+                few, many = (steps.spent([str(home / "main.bin"), form, what], n, home, True) for n in NODES)
+                one, two = (carried(home, [form, what, NODES[0], turns]) for turns in (1, 2))
+                row = {"beside": k, "build": "one-unit" if how else "plain", "form": form, "loop": what, "each": (many - few) / (NODES[1] - NODES[0]), "calls": (two - one) / NODES[0]}
+                rows.append(row)
+                print(f"{'planted ' if planted else ''}beside {k:2} {row['build']:8} {form:6} {what:5}: {row['each']:8.3f} instructions and {row['calls']:6.3f} calls for a node", flush=True)
+    return rows
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--only-types", action="store_true")
+    p.add_argument("--programs", type=int, default=len(PROGRAMS))
+    p.add_argument("--planted", action="store_true")
+    a = p.parse_args()
+    chosen, bad = PROGRAMS[:a.programs], 0
+    if not a.only_types and sys.platform == "darwin":
+        print("SKIP region.small-calls: calls are counted on Linux alone. This is no pass")
+        return 0
+    rows = []
+    for k in chosen:
+        home = program(k, a.planted)
+        if a.only_types:
+            got = run(forms.WOLF, "conform-run", "main.lu", "--phase=mem", "--json", cwd=home)
+            good = '"verdict":"pass"' in got.stdout
+            bad += not good
+            print("PASS" if good else f"FAIL {got.stdout[-300:]}{got.stderr[:900]}", f"types with {k} functions beside", flush=True)
+            continue
+        rows += figures(home, k, a.planted)
+    if a.only_types:
+        return 1 if bad else 0
+    (WORK / "calls.json").write_text(json.dumps(rows, indent=1) + "\n")
+    if a.planted:
+        blind = [x for x in rows if x["calls"] < 1]
+        print(f"{'RED' if blind else 'GREEN'} region.small-calls, planted: {len(rows) - len(blind)} of {len(rows)} loops show a call for each node")
+        return 1 if blind else 0
+    whole = {(x["beside"], x["form"], x["loop"]): x["each"] for x in rows if x["build"] == "one-unit"}
+    dear = [(x, whole[x["beside"], x["form"], x["loop"]]) for x in rows if x["build"] == "plain"]
+    dear = [(x, y) for x, y in dear if x["calls"] >= 0.01 and x["each"] > 1.1 * y]
+    for x, y in dear:
+        print(f"  over a tenth more: beside {x['beside']}, {x['form']}, {x['loop']}: {x['each']:.3f} where one unit has {y:.3f}")
+    print(f"recorded region.small-calls: {len(chosen)} programs, {len(rows)} loops; {len(dear)} loops have calls left that cost over a tenth")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

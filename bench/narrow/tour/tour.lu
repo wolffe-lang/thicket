@@ -1,0 +1,60 @@
+//! The two loops that every page needs most, on thicket's own document: the walk in document order, and the search for an ancestor with a name.
+
+use thicket.names
+use thicket.narrow.doc
+
+fn put(mut d: doc.Doc, top: int, name: int) -> int {
+    let n = doc.element(mut d, name)
+    doc.append(mut d, top, n)
+    n
+}
+
+fn say(mut d: doc.Doc, top: int, src: List[byte]) {
+    let n = doc.text(mut d, src, 0, src.len)
+    doc.append(mut d, top, n)
+}
+
+/// Builds a tree of at most so many nodes, in the shape of a book's chapter: blocks of 25 below a `main`, each a section, an article, a heading, and four
+/// paragraphs in a `div`, each with a text, an emphasized text and a text.
+pub fn build(mut d: doc.Doc, nodes: int) {
+    let src = copy "text".bytes()
+    let body = put(mut d, 0, names.BODY)
+    let main = put(mut d, body, names.MAIN)
+    while doc.count(d) + 25 <= nodes {
+        let section = put(mut d, main, names.SECTION)
+        let article = put(mut d, section, names.ARTICLE)
+        let heading = put(mut d, article, names.H2)
+        say(mut d, heading, src)
+        let div = put(mut d, article, names.DIV)
+        for _ in 0..4 {
+            let p = put(mut d, div, names.P)
+            say(mut d, p, src)
+            let em = put(mut d, p, names.EM)
+            say(mut d, em, src)
+            say(mut d, p, src)
+        }
+    }
+    while doc.count(d) < nodes { let _rule = put(mut d, main, names.HR) }
+}
+
+/// Goes over the whole document once, and adds up the numbers of the nodes, each times how many came before.
+pub fn walk(d: doc.Doc) -> int {
+    var sum: int = 0
+    var n: int = 0
+    loop {
+        sum = (sum * 3 + n) % 1000003
+        n = doc.following(d, n, 0)
+        if n == 0 then return sum
+    }
+}
+
+/// For each node the search for an ancestor with a name, as a selector's: how many have one.
+pub fn below(d: doc.Doc, name: int) -> int {
+    var found: int = 0
+    for n in 1..doc.count(d) {
+        var x = doc.up(d, n)
+        while x != 0 && doc.element_name(d, x) != name { x = doc.up(d, x) }
+        if x != 0 { found += 1 }
+    }
+    found
+}

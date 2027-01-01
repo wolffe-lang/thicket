@@ -1,0 +1,48 @@
+//! The two loops of `tour` in both forms, for tools/check-calls to count: `main FORM WHAT NODES TURNS`, where WHAT is `walk` or `below`. The tool puts
+//! functions beside them that have nothing to do with either, and calls those at the end.
+
+use thicket.names
+use thicket.narrow.doc as narrow
+use thicket.narrow.tour as narrow_tour
+use thicket.wide.doc as wide
+use thicket.wide.tour as wide_tour
+
+fn in_narrow(what: str, nodes: int, turns: int) -> int {
+    var sum: int = 0
+    region page {
+        var d = narrow.doc(names.no_guess())
+        narrow_tour.build(mut d, nodes)
+        for _ in 0..turns {
+            sum += if what == "below" then narrow_tour.below(d, names.MAIN) else narrow_tour.walk(d)
+        }
+    }
+    sum
+}
+
+fn in_wide(what: str, nodes: int, turns: int) -> int {
+    var sum: int = 0
+    region page {
+        var d = wide.doc(names.no_guess())
+        wide_tour.build(mut d, nodes)
+        for _ in 0..turns {
+            sum += if what == "below" then wide_tour.below(d, names.MAIN) else wide_tour.walk(d)
+        }
+    }
+    sum
+}
+
+/// Work that has nothing to do with a document.
+fn others() -> int { 0 }
+
+fn main() -> int {
+    let args = env_args()
+    let nodes = args[2].to_int() else 0
+    let turns = args[3].to_int() else 0
+    let sum = if args[0] == "wide" {
+        in_wide(args[1], nodes, turns)
+    } else {
+        in_narrow(args[1], nodes, turns)
+    }
+    print("{sum} {others()}")
+    0
+}
