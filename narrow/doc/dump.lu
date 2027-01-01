@@ -1,0 +1,117 @@
+//! A tree written in the form of the public tree tests.
+
+use thicket.names
+
+fn write(mut out: List[byte], s: str) {
+    for b in s.bytes() { (mut out).push(b) }
+}
+
+fn write_text(mut out: List[byte], d: Doc, from: int, to: int) {
+    for i in from..to { (mut out).push(d.text[i]) }
+}
+
+fn write_name(mut out: List[byte], d: Doc, name: int) {
+    let s = name_text(d, name)
+    if s.fixed {
+        write(mut out, names.LIST[s.from..s.to])
+    } else {
+        write_text(mut out, d, s.from, s.to)
+    }
+}
+
+fn begin_line(mut out: List[byte], deep: int) {
+    write(mut out, "| ")
+    for _ in 0..deep { write(mut out, "  ") }
+}
+
+/// Writes the line of one node.
+fn write_node(mut out: List[byte], d: Doc, n: int, deep: int) {
+    let k = kind(d, n)
+    assert(k != GONE, "dump: the node was given back")
+    begin_line(mut out, deep)
+    if k == ELEMENT {
+        let space = names.space_of(name(d, n))
+        write(
+            mut out,
+            if space == names.IN_SVG {
+                "<svg "
+            } else if space == names.IN_MATHML {
+                "<math "
+            } else {
+                "<"
+            },
+        )
+        write_name(mut out, d, name(d, n))
+        write(mut out, ">\n")
+    } else if k == DOCTYPE {
+        let p = public_id(d, n)
+        let s = system_id(d, n)
+        write(mut out, "<!DOCTYPE ")
+        write_name(mut out, d, name(d, n))
+        if p.to > p.from || s.to > s.from {
+            write(mut out, " \"")
+            write_text(mut out, d, p.from, p.to)
+            write(mut out, "\" \"")
+            write_text(mut out, d, s.from, s.to)
+            write(mut out, "\"")
+        }
+        write(mut out, ">\n")
+    } else {
+        write(mut out, if k == TEXT then "\"" else if k == COMMENT then "<!-- " else "<?")
+        if k == INSTRUCTION {
+            write_name(mut out, d, name(d, n))
+            write(mut out, " ")
+        }
+        write_text(mut out, d, text_from(d, n), text_to(d, n))
+        write(mut out, if k == TEXT then "\"\n" else if k == COMMENT then " -->\n" else "?>\n")
+    }
+}
+
+/// Writes the tree of `top`, each node in a line: the children of a document or a fragment with all below them, or any other node with all below it. What a
+/// template contains stands below a line `content`, before its own children. However deep the tree is, this needs no more memory than what it writes.
+pub fn dump(d: Doc, top: int, mut out: List[byte]) {
+    let k = kind(d, top)
+    let whole = k == DOCUMENT || k == FRAGMENT
+    var n = if whole then first(d, top) else top
+    var deep = 0
+    if whole && n == 0 then return
+    loop {
+        write_node(mut out, d, n, deep)
+        let f = content(d, n)
+        if f != 0 {
+            begin_line(mut out, deep + 1)
+            write(mut out, "content\n")
+        }
+        if f != 0 && first(d, f) != 0 {
+            n = first(d, f)
+            deep += 2
+            continue
+        }
+        if first(d, n) != 0 {
+            n = first(d, n)
+            deep += 1
+            continue
+        }
+        // Nothing is below: on to the next sibling of this node or of the nearest above it that has one. From the end of a template's content the way goes
+        // to the template's own children, if it has some, and then on from the template.
+        loop {
+            if n == top then return
+            if next(d, n) != 0 {
+                n = next(d, n)
+                break
+            }
+            n = up(d, n)
+            deep -= 1
+            if n == top then return
+            if kind(d, n) == FRAGMENT {
+                n = host(d, n)
+                deep -= 1
+                if first(d, n) != 0 {
+                    n = first(d, n)
+                    deep += 1
+                    break
+                }
+            }
+        }
+    }
+}
