@@ -196,24 +196,31 @@ def reserve(home):
 # (k); so with bytes, by their count (F, M); an attribute put (a) or not, since the element has one of that name (s), after a look at the first
 # sixteen and then for the element.
 STEPS = {"f": 70, "n": 140, "l": 140, "k": 280, "a": 16 + 70 + 140, "s": 16 + 70 + 70, "t": 16 + 70 + 2 * 140}
-FLOODS = {"flood.notes": (False, ["notes", 1000000, 100000], "enough nodes, 0 wrong, sound"), "flood.one-slot.values": (True, ["values", 100000], "0 wrong, sound"),
-          "flood.one-slot.names": (True, ["names", 100000], "0 wrong, sound"), "flood.prefixes": (False, ["prefixes", 2000], "0 wrong, sound"),
-          "flood.one-slot.prefixes": (True, ["prefixes", 2000], "0 wrong, sound"), "flood.attributes.one": (False, ["given", 100000], "0 wrong, sound"),
-          "flood.attributes.turns": (False, ["turns", 50000], "0 wrong, sound"), "flood.two-builders": (False, ["two", 50000], "0 wrong, sound"), "flood.missing": (True, ["missing", 6000], "0 wrong, sound"),
-          "flood.missing-backward": (True, ["backward", 6000], "0 wrong, sound"), "flood.growth": (True, ["growth", 8192, 250000], "0 wrong, sound"),
-          "flood.lacks": (False, ["lacks", 100000], "100000 lacked, sound")}
+# Each row: which hash of bytes, the real one, always 0, or the key's last four bytes; what the program does; whether the number of slots must never change.
+BOTH = "0 wrong, sound, sound"
+FLOODS = {"flood.notes": ("", ["notes", 1000000, 100000], "enough nodes, 0 wrong, sound"), "flood.one-slot.values": ("zero", ["values", 100000], BOTH),
+          "flood.one-slot.names": ("zero", ["names", 100000], BOTH), "flood.prefixes": ("", ["prefixes", 2000], BOTH), "flood.one-slot.prefixes": ("zero", ["prefixes", 2000], BOTH),
+          "flood.attributes.one": ("", ["given", 100000], BOTH), "flood.attributes.turns": ("", ["turns", 50000], BOTH), "flood.two-builders": ("", ["two", 50000], BOTH),
+          "flood.missing": ("zero", ["missing", 6000], BOTH), "flood.missing-backward": ("zero", ["backward", 6000], BOTH), "flood.growth": ("zero", ["growth", 8192, 250000], BOTH),
+          "flood.densest": ("zero", ["densest", 0], "0 wrong, sound"), **{f"flood.parting.{way}": ("tail", ["parting", 8193, way], "0 wrong, sound") for way in range(9)},
+          "value.slots-of-the-guess.few": ("", ["guessed", 44, 1500], "within"), "value.slots-of-the-guess.right": ("", ["guessed", 1500, 1500], "within"),
+          "value.slots-of-the-guess.many": ("", ["guessed", 100000, 100000], "within"), "attribute.put-steps-counted": ("", ["puts", 10000, 50000], BOTH),
+          "flood.lacks": ("", ["lacks", 100000], "100000 lacked, sound")}
 
 
-def allowed(what):
+def allowed(what, made):
+    """How many steps a call may take; `made` is what all that made keys before it might."""
+    if what == "u":
+        return made + 1
     if what[0] in "FM":
         return (10 * int(what[1:]) + 80) * (1 + (what[0] == "M"))
     return STEPS[what]
 
 
-def flooded(home, engine, args, want):
+def flooded(home, engine, args, want, fixed=False):
     """The most of its bound that a call took, and what is wrong. A call over its bound fails the row; it goes on for a while then, to say how bad it gets."""
     p = subprocess.Popen([home / f"{engine}.bin", *map(str, args)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    worst, calls, steps, again, moved, bounds, rest, first, after, keys = (0.0, ""), 0, 0, 0, 0, 0, b"", "", 0, 0
+    worst, calls, steps, again, moved, bounds, rest, first, after, keys = (0.0, ""), 0, 0, 0, 0, 0, b"", "", 0, (0, 0)
     while part := p.stderr.read(1 << 20):
         lines = (rest + part).split(b"\n")
         rest = lines.pop()
@@ -226,16 +233,17 @@ def flooded(home, engine, args, want):
             # What stands in brackets is done because a table grew.
             grown = sum(x.count(b"x") for x in re.findall(rb"\(([^)]*)\)", m[1]))
             what, used = m[2].decode(), m[1].count(b"x") - grown
-            bound = allowed(what)
+            bound = allowed(what, keys[1])
             calls, steps, again, moved, bounds = calls + 1, steps + used, again + grown, moved + m[1].count(b"m"), bounds + bound
             worst = max(worst, (used / bound, f"call {calls}, {what}, took {used} steps and may take {bound}"))
             first = first or (worst[1] if used > bound else "")
-            # Each doubling may take twice what it takes to find each key that is there.
-            keys += bound // 2 if what[0] == "M" else 0
-            if grown > 2 * keys:
-                first = first or f"call {calls}, {what}, took {grown} steps to grow and may take {2 * keys}"
+            # A doubling may take eight steps for each key that is there, however long it is, and all of them together sixteen.
+            keys = (keys[0] + 1, keys[1] + bound) if what[0] == "M" else keys
+            most = 0 if fixed else (16 if what == "u" else 8) * keys[0]
+            if grown > most:
+                first = first or f"call {calls}, {what}, took {grown} steps to grow and may take {most}"
         after += len(part) if first or len(rest) > 1 << 20 else 0
-        if after > 200 << 20:
+        if after > 20 << 20:
             p.kill()
             p.wait()
             return "", f"{first or f'call {calls + 1} did not end'}; the worst of {calls}: {worst[1]}"
@@ -248,18 +256,20 @@ def flooded(home, engine, args, want):
         return "", f"{steps} steps are counted in {calls} calls, so this counts nothing"
     if moved > 3 * calls:
         return "", f"{moved} attributes moved for {calls} calls"
-    return f"{steps / calls:.1f} steps a call, at most {worst[0]:.2f} of the bound; growing {again / bounds:.2f} of all bounds", ""
+    if again > 16 * max(1, keys[0]) * (1 + ("two" in args)):
+        return "", f"growing took {again} steps for {keys[0]} keys"
+    return f"{steps / calls:.1f} steps a call, at most {worst[0]:.2f} of the bound; growing {again / max(1, keys[0]):.1f} steps a key", ""
 
 
 def floods(tree, engines, only, bad):
     """The `flood.` rows, in programs of their own, from copies that count; how many ran."""
     ran = 0
-    for flat in (False, True):
-        chosen = {k: v for k, v in FLOODS.items() if v[0] == flat and (not only or k in only)}
-        slots = flat and (not only or "flood.one-slot" in only)
+    for flat in ("", "zero", "tail"):
+        chosen = {k: v for k, v in FLOODS.items() if v[0] == flat and (not only or k in only or k.rpartition(".")[0] in only)}
+        slots = flat == "zero" and (not only or "flood.one-slot" in only)
         if not chosen and not slots or not [x for x in engines if x in ("native", "release")]:
             continue
-        work, lacks = ROOT / ".work" / f"flood-{'flat' if flat else 'counted'}", ""
+        work, lacks = ROOT / ".work" / f"flood-{flat or 'counted'}", ""
         try:
             forms.stage(work, tree.resolve(), steps=True, flat=flat)
         except forms.NothingHashes as e:
@@ -273,7 +283,7 @@ def floods(tree, engines, only, bad):
             for engine in [x for x in engines if x in ("native", "release")]:
                 wrong = lacks or build(engine, home, False)
                 for name, (_, args, want) in chosen.items():
-                    more, failed = ("", wrong) if wrong else flooded(home, engine, args, want)
+                    more, failed = ("", wrong) if wrong else flooded(home, engine, args, want, name.startswith("value."))
                     ran += 1
                     bad += [name] if failed else []
                     print(": ".join(x for x in (f"{result(name, failed)} {name}.{form} {engine}", more, failed) if x), flush=True)
@@ -288,7 +298,7 @@ def one_slot(tree, engines, lacks, bad):
     rows, ran = {k: v for k, v in rows.items() if k.startswith(("name.", "attribute."))}, 0
     work = ROOT / ".work" / "slot"
     if not lacks:
-        forms.stage(work, tree.resolve(), looks=True, flat=True)
+        forms.stage(work, tree.resolve(), looks=True, flat="zero")
     for form in FORMS:
         for engine in [x for x in engines if x in ("native", "release")]:
             chain = None if lacks else Chain(tree, form, engine, work)

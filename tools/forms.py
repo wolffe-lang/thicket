@@ -77,6 +77,11 @@ def skips(tree=ROOT):
     return dict(x.split(maxsplit=1) for x in (tree / "tests/skips.txt").read_text().split("\n") if x and x[0] != "#")
 
 
+# What the first line of `hash` is in a build whose keys all begin where a file wants them.
+FLAT = {"zero": "    if to >= from then return 0\n",
+        "tail": "    if to - from >= 4 then return (((src[to - 4] as int << 7 | src[to - 3] as int) << 7 | src[to - 2] as int) << 7) | src[to - 1] as int\n"}
+
+
 class NothingHashes(Exception):
     pass
 
@@ -87,11 +92,12 @@ def counted(m):
     return f"{m[1]}if {m[3]} {{ {call} }}" if m[3] else m[1] + call
 
 
-def stage(work, tree=ROOT, small=True, control=False, looks=False, steps=False, flat=False):
+def stage(work, tree=ROOT, small=True, control=False, looks=False, steps=False, flat=""):
     """Fills work/thicket, which a program in work/NAME/ names by a link beside it. As `control` it has a second copy of the ordinary
     form in the place of the wide one. With `looks` the calls that trust their caller look all the same.
     With `steps` every comment `// step` writes a character to the error stream: `x`, or a bracket for `// step grows` and for `// step grown`, between which a
-    table that got larger takes its keys in once more, or `m` for `// step moved`, a record that moves with its run; behind any of them may stand `if` and a condition. With `flat` every hash of bytes is 0."""
+    table that got larger takes its keys in once more, or `m` for `// step moved`, a record that moves with its run; behind any of them may stand `if` and a condition. With `flat` every hash of bytes is 0, if
+    it is "zero", or what the key's last four bytes say, seven bits each, if it is "tail"."""
     home = work / ("source" if control else "thicket")
     shutil.rmtree(work, ignore_errors=True)
     home.mkdir(parents=True)
@@ -112,7 +118,7 @@ def stage(work, tree=ROOT, small=True, control=False, looks=False, steps=False, 
             file.write_text(re.sub(r"(?m)^( *)// step( grows| grown| moved)?(?: if (.*))?$", counted, file.read_text()))
     if flat:
         file = home / "names/names.lu"
-        text, n = re.subn(r"(pub\(pkg\) fn hash\([^)]*\) -> int \{)\n", r"\1\n    if to >= from then return 0\n", file.read_text())
+        text, n = re.subn(r"(pub\(pkg\) fn hash\([^)]*\) -> int \{)\n", r"\1\n" + FLAT[flat], file.read_text())
         if n != 1:
             raise NothingHashes("there is no hash of bytes that could be made flat")
         file.write_text(text)
