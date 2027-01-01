@@ -10,11 +10,14 @@
 
 Each row is a program and what it must say. Rows of a doubled module run once for each form: `.narrow` as the source stands, `.wide` and `.tiny`
 with the forms that tools/make-wide makes, all with the same answers. A row that tests/skips.txt names is not run on lupin, and a line says so. `region.peak`
-is the release build's alone: it records the most memory that the system saw. It has no bar yet, so it says `recorded` and never PASS. The row `region.two-widths` is a tool of its own, tools/check-widths.
+is the release build's alone: fifty documents, one after the other, may hold no more at once than PEAK_BAR documents' memory, in each of five runs, by what
+Linux on x86-64 says; elsewhere that is recorded. `region.reserve` records, on Linux alone, what the runtime keeps of a document for the next one. The row `region.two-widths` is a tool of its own, tools/check-widths.
 """
 import argparse
 import json
 import os
+import platform
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -29,8 +32,10 @@ FORMS = {"narrow": "thicket.narrow.", "wide": "thicket.wide.", "tiny": "thicket.
 # Bytes for each node, by form: six places and the marks.
 EACH = {"narrow": 26, "wide": 50, "tiny": 14}
 SECONDS = 300
-# The most that `region.peak` may say. It has no number yet: until one is agreed on, the row records and passes nothing.
-PEAK_BAR = None
+# The most that `region.peak` may say, for documents that are given just the room that they need. Runs gave up to 0.9981; one list of places kept beyond its
+# document adds 0.14 or more.
+PEAK_BAR = 1.05
+JUDGED = (platform.system(), platform.machine()) == ("Linux", "x86_64")
 # Run by a small process of its own: on Linux a program starts with the peak of the one that started it.
 WATCH = """import os, subprocess, sys
 p = subprocess.Popen(sys.argv[1:])
@@ -112,21 +117,48 @@ def peaks(home, form, times):
     """What fifty large documents, one after the other, hold at the most, by what one of them needs: as many times over as asked. And what is wrong."""
     nodes = 1000000
     # 26 N + 8 A + 8 V + T + B, or 50 N + 16 A + 16 V + T + B: this document has no attributes, so there are neither values nor their bytes.
-    need, out = EACH[form] * nodes + texts(nodes), []
+    need, out, over = EACH[form] * nodes + texts(nodes), [], 0
     for _ in range(times):
         most, wrong = peak(home, 50, nodes, str(chapter(nodes)))
         none, other = peak(home, 0, nodes, "0")
         if wrong or other:
             return "", wrong or other
-        out.append(f"{(most - none) / need:.4f} ({most} less {none})")
-    return f"one document needs {need} bytes; fifty held, in documents: {', '.join(out)}", ""
+        held = (most - none) / need
+        over += held > PEAK_BAR
+        out.append(f"{held:.4f} ({most} less {none})")
+    return f"one document needs {need} bytes; fifty held, in documents: {', '.join(out)}", f"{over} of {times} runs are above {PEAK_BAR}" if JUDGED and over else ""
+
+
+def reserve(home):
+    """What the runtime keeps of one document for the next, and what is wrong with that. It is counted by what the program asks of the system: the first
+    document asks for all that it needs, and the second for less, by what was kept between the two, while the program ran on. The figures are recorded.
+    But where the tables double, lists of 1 KiB to 1 MiB are left, and if nothing of them is seen to be kept this counts nothing, which is a failure. What is still in use at the program's end is said too."""
+    nodes, said, wrong = 200000, [], ""
+    for room, least in (("enough", 0), ("none", 1 << 20)):
+        asked, left = {}, {}
+        for count in (0, 1, 2, 5):
+            got = subprocess.run(["valgrind", "--tool=memcheck", "--leak-check=no", "--undef-value-errors=no", home / "release.bin", str(count), str(nodes), room],
+                                 capture_output=True, text=True, timeout=SECONDS)
+            total = re.search(r"total heap usage: .* frees, ([\d,]+) bytes allocated", got.stderr)
+            end = re.search(r"in use at exit: ([\d,]+) bytes", got.stderr)
+            if got.returncode != 0 or not total or not end or got.stdout.split("\n")[-2] != str(chapter(nodes) if count else 0):
+                return "", f"room {room}, {count} documents: valgrind or the program failed: {got.stdout[-100:]!r} {got.stderr[-300:]!r}"
+            asked[count], left[count] = (int(x[1].replace(",", "")) for x in (total, end))
+        first, second, later = asked[1] - asked[0], asked[2] - asked[1], (asked[5] - asked[2]) // 3
+        kept = first - second
+        alone = subprocess.run([home / "release.bin", "5", str(nodes), room], capture_output=True, text=True, timeout=SECONDS)
+        said.append(f"room {room}: the first document asked the system for {first} bytes, the second for {second} and each later one for {later}, so {kept} were kept; at the end {left[5] - left[0]} more are in "
+                    f"use than without documents; Linux saw, after each of five, KiB more than before: {' '.join(re.findall(r'(?m)^kept (-?[0-9]+)$', alone.stdout))}")
+        if kept < least:
+            wrong = f"room {room}: only {kept} bytes are seen to be kept, so this counts nothing"
+    return "; ".join(said), wrong
 
 
 def result(name, wrong):
-    """The word for a run. A row without a bar judges nothing."""
+    """The word for a run. What is only recorded passes nothing."""
     if wrong:
         return "FAIL"
-    return "recorded" if name.startswith("region.peak.") and PEAK_BAR is None else "PASS"
+    return "recorded" if name.startswith("region.reserve.") or name.startswith("region.peak.") and not JUDGED else "PASS"
 
 
 def main():
@@ -134,7 +166,7 @@ def main():
     p.add_argument("--engine", action="append", choices=ENGINES)
     p.add_argument("--tree", type=Path, default=ROOT)
     p.add_argument("--row", action="append")
-    p.add_argument("--peaks", type=int, default=1)
+    p.add_argument("--peaks", type=int, default=5)
     a = p.parse_args()
     forms.stage(WORK, a.tree.resolve())
     table = {"region.document": ("document", "", [], "Literata 735\n"), "region.chapters": ("chapters", "", [], "Literata 34\n")}
@@ -142,6 +174,7 @@ def main():
         table[f"region.changed-from-inside.{form}"] = ("changed-from-inside", form, [], changed())
         table[f"region.gives-back.{form}"] = ("gives-back", form, ["50", "100"], f"{chapter(100)} 0 0\n")
         if form != "tiny":
+            table[f"region.reserve.{form}"] = ("reserve", form, [], "")
             table[f"region.peak.{form}"] = ("peak", form, [], "")
     listed = forms.rows(a.tree)
     bad = [f"row {x} is {'not listed' if x in table else 'listed and missing'} in tests/rows.txt"
@@ -159,11 +192,16 @@ def main():
             if engine == "lupin" and (reason := forms.skips(a.tree).get(name)):
                 print(f"SKIP {name} lupin: {reason}")
                 continue
+            if program == "reserve" and sys.platform == "darwin":
+                print(f"SKIP {name} {engine}: it is counted on Linux alone. This is no pass")
+                continue
             ran += 1
             more, wrong = "", build(engine, home) if engine in ("native", "release") else ""
             if not wrong:
                 if program == "peak":
                     more, wrong = peaks(home, form, a.peaks)
+                elif program == "reserve":
+                    more, wrong = reserve(home)
                 else:
                     ended, said = run(engine, home, args)
                     if (ended, said) != ("exit(0)", want):
@@ -171,9 +209,6 @@ def main():
             bad += [name] if wrong else []
             print(": ".join(x for x in (f"{result(name, wrong)} {name} {engine}", more, wrong) if x), flush=True)
             lines.append(result(name, wrong) + " " + name)
-    for name in sorted({x.split()[1] for x in lines if x.startswith("PASS region.peak.")} if PEAK_BAR is None else ()):
-        bad.append(name)
-        print(f"FAIL {name} release: it says PASS, and no bar is written")
     only = sum(x.startswith("recorded ") for x in lines)
     print("RED" if bad or not ran else "GREEN", f"rows: {ran - only} runs judged, {only} recorded")
     return 1 if bad or not ran else 0
