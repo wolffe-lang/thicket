@@ -25,6 +25,19 @@ pub fn name_of(
 /// The number of a name, or -1 if neither the fixed list nor the document has it.
 pub fn find_name(d: Doc, namespace: int, src: List[byte], from: int, to: int) -> int { -7 }
 
+/// The same, by what a builder knows: for who looks for many.
+pub(pkg) fn find_name_with(
+    d: Doc,
+    mut b: Builder,
+    namespace: int,
+    src: List[byte],
+    from: int,
+    to: int,
+) -> int {
+    b.known = -7
+    -7
+}
+
 /// The namespace of a name.
 pub fn namespace(d: Doc, name: int) -> int { -7 }
 

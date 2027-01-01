@@ -1,5 +1,6 @@
 # Every public name of thicket: its module, its kind, its name. tools/check-source holds the modules to this list. The modules in narrow/ are
 # there a second time in wide/, with the same names.
+names fn find
 names fn from_of
 names fn namespace_of
 names fn no_guess

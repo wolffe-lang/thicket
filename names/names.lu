@@ -38,6 +38,9 @@ pub fn space_of(name: int) -> int {
     IN_XMLNS
 }
 
+/// The number of a name of the list in one of the `IN_` namespaces, or -1.
+pub fn find(space: int, src: List[byte], from: int, to: int) -> int { -7 }
+
 /// The namespace with an address: one of the `IN_` numbers, or -1 for any other. An empty address is that of no namespace.
 pub fn namespace_of(src: List[byte], from: int, to: int) -> int { -7 }
 
