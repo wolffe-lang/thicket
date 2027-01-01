@@ -3,8 +3,8 @@
 A reading engine, written in [wolf](https://github.com/wolffe-lang/wolf-lang): it is to turn HTML, XHTML, EPUB books, Markdown and plain
 text into laid-out pages and to draw them, for [birch](https://github.com/wolffe-lang/birch), a reader.
 
-**Status: just begun.** So far there are the package, the width of a place in a document's tables, the structs that the later modules share, and the
-tools that hold the rest to its rules. Nothing can be read with it yet.
+**Status: just begun.** So far there is the document without its attributes: nodes can be made, hung, moved, taken out, walked and written down, in
+both widths. Attributes, and everything that fills a document from a file, are still to come. Nothing can be read with it yet.
 
 ## How a document is stored
 
@@ -24,6 +24,9 @@ python3 -I tools/check-source        # what no row can hold: the two sides, the 
 python3 -I tools/check-rows          # every row, on the default and the release build, the checked machine and the interpreter
 python3 -I tools/check-widths        # the proof that two widths live in one program
 python3 -I tools/check-plants        # each planted fault is caught, for the right reason
+python3 -I tools/scripts.py          # the rows' answers by hand against those of a second document, in Python
+python3 -I tools/check-calls         # what an optimized build leaves of the smallest calls, counted in thirteen programs
+python3 -I tools/make-names PAGE     # write names/list.lu anew from the HTML standard's page
 python3 -I tools/compare-layouts     # two ways to lay out a document's nodes, measured
 python3 -I tools/make-wide           # write wide/ anew; with 16, tests/tiny/
 ```
