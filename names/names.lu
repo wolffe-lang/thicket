@@ -1,5 +1,45 @@
 //! What both forms of a document share: plain structs of numbers, which cross from one side to the other.
 
+/// Where the name with a number of the list begins in `LIST`.
+pub fn from_of(name: int) -> int {
+    assert(name >= 0 && name < COUNT, "names: no name has this number")
+    place(name)
+}
+
+/// Where it ends.
+pub fn to_of(name: int) -> int {
+    assert(name >= 0 && name < COUNT, "names: no name has this number")
+    place(name + 1)
+}
+
+fn place(i: int) -> int {
+    (digit(3 * i) * 64 + digit(3 * i + 1)) * 64 + digit(3 * i + 2)
+}
+
+fn digit(i: int) -> int {
+    let b = PLACES.bytes()[i] as int
+    if b >= 97 then return b - 61
+    if b == 95 then return 63
+    if b >= 65 then return b - 55
+    if b >= 48 then return b - 48
+    62
+}
+
+/// The namespace of a name of the list: one of the `IN_` numbers.
+pub fn space_of(name: int) -> int {
+    assert(name >= 0 && name < COUNT, "names: no name has this number")
+    if name < FIRST_HTML then return IN_NONE
+    if name < FIRST_SVG then return IN_HTML
+    if name < FIRST_MATHML then return IN_SVG
+    if name < FIRST_XLINK then return IN_MATHML
+    if name < FIRST_XML then return IN_XLINK
+    if name < FIRST_XMLNS then return IN_XML
+    IN_XMLNS
+}
+
+/// No idea of a document's size: its tables begin with next to no room, and grow.
+pub fn no_guess() -> Guess { Guess { nodes: 0, attributes: 0, values: 0, bytes: 0 } }
+
 /// A run of bytes: of the fixed list of names if `fixed`, and of a document's text if not.
 pub struct Span {
     pub fixed: bool,

@@ -14,7 +14,7 @@
     - A document's lists are made once, in `doc`, and never replaced, and no function value takes a document.
     - thicket's own modules reach no file, process, clock or network, and contain no `unsafe`, `extern` or `import c`.
     - The modules of the package name each other in full (`use thicket.names`).
-    - tests/regions/changed-from-inside makes every call that changes a document.
+    - tests/regions/changed-from-inside and tests/chain, whose calls all come from inside of a shorter region, make every call that changes a document.
     - The public names are exactly those tests/public.txt lists.
     - No doubled module but `place` finds out which form it is: none has a constant, a field or a parameter that says so, and none sets `IMPOSSIBLE` or `LAST`
       against numbers written out or constants alone. Against a value of the document both are allowed.
@@ -141,6 +141,9 @@ def faults(where, text):
 def public(where, text):
     """The public names of a module, as tests/public.txt lists them: its place, the kind, the name."""
     module = ".".join(where.parts[:-1])
+    if str(where) == "names/list.lu":
+        # Hundreds of constants that a tool makes: one line stands for them, and changes when they do.
+        return [f"{module} list {hashlib.sha256(text.encode()).hexdigest()}"]
     return [f"{module} {m[1]} {m[2]}" for m in re.finditer(r"(?m)^pub (fn|struct|enum|const|error|type) (\w+)", text)]
 
 
@@ -184,7 +187,7 @@ def main():
     for x in sorted(set(names) ^ set(promised)):
         bad.append(f"{x} is {'not listed' if x in names else 'listed and missing'} in tests/public.txt")
     bad += skipped(tree, p.parse_args().log)
-    inside = (tree / "tests/regions/changed-from-inside/main.lu").read_text()
+    inside = "".join((tree / f"tests/{x}/main.lu").read_text() for x in ("regions/changed-from-inside", "chain"))
     for f in [tree / "bench/narrow/columns/tables.lu", *sorted((tree / "narrow/doc").glob("*.lu"))]:
         for name in re.findall(r"(?m)^pub(?:\(pkg\))? fn (\w+)\(mut d: Doc\b", f.read_text()):
             if not re.search(rf"\bdocument\.{name}\(", inside):
