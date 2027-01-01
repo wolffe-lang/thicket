@@ -1,0 +1,94 @@
+# Planted faults. tools/check-plants puts each into a copy of the tree, makes the other forms anew, and demands that its gate catches it: for `source`, as many
+# failures as `red` has entries, each with those words; for `rows`, exactly those rows. A text that is not found once is itself a failure.
+
+[[plant]]
+name = "a single module uses a doubled one"
+gate = "source"
+file = "names/names.lu"
+edits = [["/// A run of bytes:", "use thicket.narrow.place\n\n/// A run of bytes:"]]
+red = ["a single module may not use thicket.narrow.place"]
+
+[[plant]]
+name = "a doubled module uses the other form"
+gate = "source"
+file = "bench/narrow/columns/work.lu"
+edits = [["/// How many nodes `build` makes in one turn.", "use thicket.wide.place\n\n/// How many nodes `build` makes in one turn."]]
+red = ["a doubled module may not use thicket.wide.place"]
+
+[[plant]]
+name = "a doubled module names its form in its code"
+gate = "source"
+file = "bench/narrow/columns/tables.lu"
+edits = [["use thicket.narrow.place\n", "use thicket.narrow.place as narrow\n"], ["nodes <= place.IMPOSSIBLE", "nodes <= narrow.IMPOSSIBLE"]]
+red = ["tables.lu:4: `narrow` or `wide` as the name of a module", "`narrow` or `wide` as the name of a module"]
+
+[[plant]]
+name = "a method in a doubled module"
+gate = "source"
+file = "bench/narrow/columns/work.lu"
+edits = [["/// How many nodes `build` makes in one turn.", "impl Doc {\n    fn size(self) -> int { 0 }\n}\n\n/// How many nodes `build` makes in one turn."]]
+red = ["work.lu:3: a method", "work.lu:4: a method"]
+
+[[plant]]
+name = "a cast to a place outside of its module"
+gate = "source"
+file = "bench/narrow/columns/tables.lu"
+edits = [["d.up[n] = place.of(top)", "d.up[n] = top as u32 as place.Place"]]
+red = ["a cast to a place", "a number of 32 bits"]
+
+[[plant]]
+name = "the largest place written as a number"
+gate = "source"
+file = "bench/narrow/columns/tables.lu"
+edits = [["nodes <= place.IMPOSSIBLE", "nodes <= 4_294_967_295"]]
+red = ["written as a number"]
+
+[[plant]]
+name = "the bit that marks the last attribute written as a shift"
+gate = "source"
+file = "bench/narrow/columns/tables.lu"
+edits = [["nodes <= place.IMPOSSIBLE", "nodes <= (1 << 31)"]]
+red = ["written as a number"]
+
+[[plant]]
+name = "a document's list is replaced"
+gate = "source"
+file = "bench/narrow/columns/tables.lu"
+edits = [["    let n = d.up.len\n", "    let n = d.up.len\n    d.text = List[byte]()\n"]]
+red = ["the document's list `text` is replaced"]
+
+[[plant]]
+name = "the wide form is changed by hand"
+gate = "source"
+file = "wide/place/place.lu"
+edits = [["{ n as Place }", "{ (n + 0) as Place }"]]
+red = ["wide/place/place.lu is not what tools/make-wide makes"]
+
+[[plant]]
+name = "the narrow form is changed and the others are not made anew"
+gate = "source"
+file = "narrow/place/place.lu"
+made = false
+edits = [["No other module knows it.", "No other module knows it!"]]
+red = ["wide/place/place.lu is not what", "tests/tiny/place/place.lu is not what"]
+
+[[plant]]
+name = "a module opens a file"
+gate = "source"
+file = "names/names.lu"
+edits = [["/// A node that somebody keeps,", "fn look() -> bool { fs_exists(\"/\") }\n\n/// A node that somebody keeps,"]]
+red = ["reaches outside of memory with `fs_exists`"]
+
+[[plant]]
+name = "a public name that is not promised"
+gate = "source"
+file = "names/names.lu"
+edits = [["/// A node that somebody keeps,", "/// Nothing of use.\npub fn nothing() -> int { 0 }\n\n/// A node that somebody keeps,"]]
+red = ["names fn nothing is not listed"]
+
+[[plant]]
+name = "the place of a small document does not know its parent"
+gate = "rows"
+file = "bench/narrow/columns/tables.lu"
+edits = [["pub fn up(d: Doc, n: int) -> int { place.number(d.up[n]) }", "pub fn up(d: Doc, n: int) -> int { place.number(d.up[n]) * 0 }"]]
+red = ["region.gives-back.narrow", "region.gives-back.tiny", "region.gives-back.wide"]
