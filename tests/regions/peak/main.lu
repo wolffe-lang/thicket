@@ -1,0 +1,22 @@
+//! Documents one after the other, each in a region of its own, for tools/check-rows to see how much the system saw this program hold:
+//! `main COUNT NODES`. It says what the last one came to.
+
+use thicket.narrow.columns as document
+
+const SAID: str = "text"
+
+fn main() -> int {
+    let args = env_args()
+    let count = args[0].to_int() else 0
+    let nodes = args[1].to_int() else 0
+    var sum: int = 0
+    for _ in 0..count {
+        region page {
+            var d = document.doc(nodes, 4 * nodes)
+            document.build(mut d, nodes, SAID.bytes())
+            sum = document.walk(d) + document.count(d)
+        }
+    }
+    print("{sum}")
+    0
+}

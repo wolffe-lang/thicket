@@ -9,8 +9,8 @@
     lupin     the interpreter
 
 Each row is a program and what it must say. Rows of a doubled module run once for each form: `.narrow` as the source stands, `.wide` and `.tiny`
-with the forms that tools/make-wide makes, all with the same answers. A row that tests/skips.txt names is not run on lupin, and a line says so. The most
-memory that the system saw is recorded for `region.gives-back`, and not judged. The row `region.two-widths` is a tool of its own, tools/check-widths.
+with the forms that tools/make-wide makes, all with the same answers. A row that tests/skips.txt names is not run on lupin, and a line says so. `region.peak`
+is the release build's alone: it records the most memory that the system saw. It has no bar yet, so it says `recorded` and never PASS. The row `region.two-widths` is a tool of its own, tools/check-widths.
 """
 import argparse
 import json
@@ -81,11 +81,12 @@ def peak(home, args):
 
 
 def recorded(home, form):
-    """How many documents' memory fifty take, one after the other, as the system sees it. The tiny form's are half as large, or their text would not fit."""
-    nodes = 30000 if form == "tiny" else 60000
-    one = EACH[form] * nodes + 4 * nodes * 13 // 25
-    more = (peak(home, ["50", str(nodes)]) - peak(home, ["0", str(nodes)])) / one
-    return f"RECORD the system saw fifty documents of {one} bytes hold {more:.2f} of them at once"
+    """How many documents' memory fifty large ones take, one after the other, as the system sees it: five times over. It shows what the allocator keeps."""
+    nodes = "1000000"
+    one = EACH[form] * int(nodes) + 4 * int(nodes) * 13 // 25
+    got = [(peak(home, ["50", nodes]), peak(home, ["0", nodes])) for _ in range(5)]
+    return (f"fifty documents of {one} bytes held " + ", ".join(f"{(most - none) / one:.4f}" for most, none in got)
+            + " of one at the most; bytes with fifty and with none: " + ", ".join(f"{most} {none}" for most, none in got))
 
 
 def main():
@@ -97,7 +98,9 @@ def main():
     forms.stage(WORK, a.tree.resolve())
     table = {"region.document": ("document", "", [], "Literata 735\n"), "region.chapters": ("chapters", "", [], "Literata 34\n")}
     for form in FORMS:
-        table[f"region.gives-back.{form}"] = ("gives-back", form, ["3", "1000"], f"{chapter(1000)} 0 0\n")
+        table[f"region.gives-back.{form}"] = ("gives-back", form, ["50", "100"], f"{chapter(100)} 0 0\n")
+        if form != "tiny":
+            table[f"region.peak.{form}"] = ("peak", form, ["50", "1000000"], f"{chapter(1000000)}\n")
     listed = [x for x in (ROOT / "tests/rows.txt").read_text().split("\n") if x and x[0] != "#"]
     bad = [f"row {x} is {'not listed' if x in table else 'listed and missing'} in tests/rows.txt"
            for x in sorted((set(table) | {"region.two-widths", "source.skips"}) ^ set(listed))]
@@ -107,9 +110,11 @@ def main():
     for name, (program, form, args, want) in table.items():
         if a.row and name not in a.row:
             continue
-        text = (ROOT / "tests/regions" / program / "main.lu").read_text()
+        text = (a.tree / "tests/regions" / program / "main.lu").read_text()
         home = forms.program(WORK, name, text.replace(FORMS["narrow"], FORMS[form]) if form else text)
         for engine in a.engine or ENGINES:
+            if program == "peak" and engine != "release":
+                continue
             if engine == "lupin" and (reason := forms.skips(a.tree).get(name)):
                 print(f"SKIP {name} lupin: {reason}")
                 continue
@@ -119,15 +124,10 @@ def main():
                 ended, said = run(engine, home, args)
                 if (ended, said) != ("exit(0)", want):
                     wrong = f"want {want!r}, got {said[-200:]!r}, {ended}"
-                elif program == "gives-back" and engine == "release":
-                    nodes = 30000 if form == "tiny" else 60000
-                    ended, said = run(engine, home, ["50", str(nodes)])
-                    if (ended, said) != ("exit(0)", f"{chapter(nodes)} 0 0\n"):
-                        wrong = f"fifty documents: got {said[-200:]!r}, {ended}"
-                    else:
-                        more = recorded(home, form)
+                elif program == "peak":
+                    more = recorded(home, form)
             bad += [name] if wrong else []
-            print(": ".join(x for x in (f"{'FAIL' if wrong else 'PASS'} {name} {engine}", more, wrong) if x), flush=True)
+            print(": ".join(x for x in (f"{'FAIL' if wrong else 'recorded' if program == 'peak' else 'PASS'} {name} {engine}", more, wrong) if x), flush=True)
     print("RED" if bad or not ran else "GREEN", f"rows: {ran} runs")
     return 1 if bad or not ran else 0
 

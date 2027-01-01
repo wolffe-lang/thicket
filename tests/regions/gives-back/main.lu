@@ -1,5 +1,6 @@
 //! Documents one after the other, each in a region of its own: `main COUNT NODES`. It says what the last one came to, and after how many of them the
-//! bytes of the region around them, and of all regions together, were not back where they began.
+//! bytes of the region around them had grown, and after how many the bytes of all living regions were not what they had been. The second count comes back when a
+//! region ends, but by whole chunks; the first one never falls, and shows the smallest loss.
 
 use thicket.narrow.columns as document
 
@@ -13,13 +14,12 @@ fn main() -> int {
     var around: int = 0
     var all: int = 0
     region outside {
-        let src = copy SAID.bytes()
         let before = region_bytes(outside)
         let living = live_region_bytes()
         for _ in 0..count {
             region page {
                 var d = document.doc(nodes, 4 * nodes)
-                document.build_inside(mut d, nodes, src)
+                document.build_inside(mut d, nodes, SAID.bytes())
                 sum = document.walk(d) + document.count(d)
             }
             if region_bytes(outside) != before { around += 1 }

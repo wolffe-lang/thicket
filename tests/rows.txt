@@ -5,5 +5,7 @@ region.document
 region.gives-back.narrow
 region.gives-back.tiny
 region.gives-back.wide
+region.peak.narrow
+region.peak.wide
 region.two-widths
 source.skips
