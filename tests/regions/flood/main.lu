@@ -1,0 +1,155 @@
+//! Keys that are chosen so that a table by a public hash would be slow: no call may take more steps for that.
+//!
+//!     main notes N K     a note on each of the K of N nodes whose numbers lie worst; then each is found, dropped, and made again
+//!     main values N      N values
+//!     main names N       N names
+//!     main prefixes N    N values, each the one before with a letter more
+//!     main given N       N attributes on one element
+//!     main turns N       N attributes on each of two elements, by turns
+//!     main lacks N       N pairs of what and name
+//!
+//! It is built from a copy in which each step writes a character to the error stream. After every call this program writes what the call was and ends the
+//! line: a letter, and behind it how long the key is if it is made of bytes.
+
+use thicket.names
+use thicket.narrow.doc as document
+
+fn notes(n: int, k: int) {
+    var d = document.doc(names.no_guess())
+    for _ in 0..n { let _ = document.element(mut d, names.P) }
+    var bad = List[int]()
+    let limit = 4294967296 / n * k
+    for e in 1..n + 1 {
+        let product: wrapping[u64] = e as u64 as wrapping[u64] * 11400714819323198485
+        if (product >> 32) as int < limit && bad.len < k { (mut bad).push(e) }
+    }
+    var wrong: int = 0
+    for turn in 0..2 {
+        for e in bad {
+            document.note_add(mut d, e, 1, e, turn, 0, 0)
+            eprint_raw("n\n")
+        }
+        for e in bad {
+            let i = document.note_of(d, e, 1)
+            eprint_raw("f\n")
+            if i < 0 || document.note_field(d, i, 0) != e || document.note_field(d, i, 1) != turn {
+                wrong += 1
+            }
+        }
+        if turn == 1 then break
+        for e in bad {
+            if !document.note_drop(mut d, e, 1) { wrong += 1 }
+            eprint_raw("n\n")
+        }
+    }
+    let few = if bad.len * 10 > k * 9 then "enough" else "only {bad.len}"
+    print("{few} nodes, {wrong} wrong, {sound(d)}")
+}
+
+fn sound(d: document.Doc) -> str { if document.check(d).len == 0 then "sound" else "broken" }
+
+/// The bytes of a key: `n` and a number, or so many times the letter `a`.
+fn key(i: int, is_prefix: bool) -> List[byte] {
+    if !is_prefix {
+        let s = "n{i}"
+        return copy s.bytes()
+    }
+    var out = List[byte]()
+    for _ in 0..i { (mut out).push(97 as byte) }
+    out
+}
+
+fn values(n: int, is_prefix: bool) {
+    var d = document.doc(names.no_guess())
+    var b = document.builder(d)
+    var wrong: int = 0
+    for turn in 0..2 {
+        for i in 0..n {
+            region making {
+                let src = key(i, is_prefix)
+                if document.value_of(mut d, mut b, src, 0, src.len) != i { wrong += 1 }
+                let what = if turn == 0 then "M" else "F"
+                eprint_raw("{what}{src.len}\n")
+            }
+        }
+    }
+    print("{wrong} wrong, {sound(d)}")
+}
+
+fn named(n: int) {
+    var d = document.doc(names.no_guess())
+    var b = document.builder(d)
+    var wrong: int = 0
+    for turn in 0..2 {
+        for i in 0..n {
+            region making {
+                let src = key(i, false)
+                let name = if turn == 0 {
+                    document.name_of(mut d, mut b, names.IN_HTML, src, 0, src.len)
+                } else {
+                    document.find_name_with(d, mut b, names.IN_HTML, src, 0, src.len)
+                }
+                if name != names.COUNT + i { wrong += 1 }
+                let what = if turn == 0 then "M" else "F"
+                eprint_raw("{what}{src.len}\n")
+            }
+        }
+    }
+    print("{wrong} wrong, {sound(d)}")
+}
+
+fn given(n: int, elements: int) {
+    var d = document.doc(names.no_guess())
+    var b = document.builder(d)
+    for _ in 0..elements { let _ = document.element(mut d, names.P) }
+    let src = copy "v".bytes()
+    let v = document.value_of(mut d, mut b, src, 0, 1)
+    eprint_raw("M1\n")
+    for i in 0..n {
+        region making {
+            let name = key(i, false)
+            document.name_of(mut d, mut b, names.IN_NONE, name, 0, name.len)
+            eprint_raw("M{name.len}\n")
+        }
+    }
+    var wrong: int = 0
+    for turn in 0..2 {
+        for i in 0..n {
+            for e in 1..elements + 1 {
+                if document.attribute_put(mut d, mut b, e, names.COUNT + i, v) != (turn == 0) {
+                    wrong += 1
+                }
+                if turn == 0 { eprint_raw("a\n") } else { eprint_raw("s\n") }
+            }
+        }
+    }
+    print("{wrong} wrong, {sound(d)}")
+}
+
+fn lacked(n: int) {
+    var d = document.doc(names.no_guess())
+    for turn in 0..2 {
+        for i in 0..n {
+            document.lack(mut d, i / names.COUNT, i % names.COUNT, 0)
+            if turn == 0 { eprint_raw("k\n") } else { eprint_raw("l\n") }
+        }
+    }
+    print("{document.lacks(d)} lacked, {sound(d)}")
+}
+
+fn main() -> int {
+    let args = env_args()
+    let n = args[1].to_int() else 0
+    region page {
+        match args[0] {
+            "notes" => notes(n, args[2].to_int() else 0),
+            "values" => values(n, false),
+            "names" => named(n),
+            "prefixes" => values(n, true),
+            "given" => given(n, 1),
+            "turns" => given(n, 2),
+            _ => lacked(n),
+        }
+    }
+    0
+}

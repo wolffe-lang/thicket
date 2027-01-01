@@ -13,7 +13,8 @@ with the forms that tools/make-wide makes, all with the same answers. A row that
 is the release build's alone: fifty documents, one after the other, may hold no more at once than PEAK_BAR documents' memory, in each of five runs, by what
 Linux on x86-64 says; elsewhere that is recorded, and there too until the bar has been seen to catch its planted fault. `region.reserve` records, on Linux alone, what the runtime keeps of a document for the next one. The rows of tests/rows are scripts of calls that
 tests/chain runs; `random.chains` is made by tools/model.py, which answers it too, `name.fixed-all` asks for every name of the fixed list, and `name.of-the-rules` for those in tests/rules.txt. The row
-`region.two-widths` is a tool of its own, tools/check-widths.
+`region.two-widths` is a tool of its own, tools/check-widths. The rows `flood.` count steps in a copy that says each: no key that a file can choose may make
+a call longer than its own length allows. `flood.one-slot` runs the rows of names and attributes where every hash is 0.
 """
 import argparse
 import hashlib
@@ -121,10 +122,11 @@ def large(what, n, other):
     return f"0 wrong, {n} notes, {slots} slots, {steps} steps, sound\n"
 
 
-def build(engine, home):
-    """What the compiler said, if it did not build a program."""
+def build(engine, home, strict=True):
+    """What the compiler said, if it did not build a program. Warnings are refused, but for a program that does not use every call that thicket's modules offer
+    each other, for which there is a warning: tests/chain uses them all."""
     how = ["--release"] if engine == "release" else []
-    got = subprocess.run([forms.WOLF, "build", "--deny-warnings", "--error-limit=0", *how, "main.lu", "-o", f"{engine}.bin"],
+    got = subprocess.run([forms.WOLF, "build", *(["--deny-warnings"] if strict else []), "--error-limit=0", *how, "main.lu", "-o", f"{engine}.bin"],
                          cwd=home, capture_output=True, text=True)
     return "" if got.returncode == 0 else "does not build: " + (got.stdout + got.stderr)[-1500:]
 
@@ -139,7 +141,7 @@ def run(engine, home, args):
         command = [forms.WOLF, "conform-run", "main.lu", "--json", "--checked", *("--argv-hex=" + x.encode().hex() for x in ("main", *args))]
     try:
         got = subprocess.run(command, cwd=home, capture_output=True, text=True, timeout=SECONDS,
-                             env={**os.environ, "WOLF_STD": str(forms.WOLF.parent / "std")})
+                             env=forms.ENV)
     except subprocess.TimeoutExpired:
         return f"more than {SECONDS} s", ""
     if engine != "checked":
@@ -204,6 +206,104 @@ def reserve(home):
     return "; ".join(said), wrong
 
 
+# How many steps a call may take, by the letter that stands behind them: a key that is a number found (f), or made or taken out (n); a lack found (l) or made
+# (k); so with bytes, by their count (F, M); an attribute put (a) or not, since the element has one of that name (s), after a look at the first sixteen.
+STEPS = {"f": 70, "n": 140, "l": 140, "k": 280, "a": 16 + 70 + 140, "s": 16 + 70}
+FLOODS = {"flood.notes": (False, ["notes", 1000000, 100000], "enough nodes, 0 wrong, sound"), "flood.one-slot.values": (True, ["values", 100000], "0 wrong, sound"),
+          "flood.one-slot.names": (True, ["names", 100000], "0 wrong, sound"), "flood.prefixes": (False, ["prefixes", 2000], "0 wrong, sound"),
+          "flood.one-slot.prefixes": (True, ["prefixes", 2000], "0 wrong, sound"), "flood.attributes.one": (False, ["given", 100000], "0 wrong, sound"),
+          "flood.attributes.turns": (False, ["turns", 50000], "0 wrong, sound"), "flood.lacks": (False, ["lacks", 100000], "100000 lacked, sound")}
+
+
+def allowed(what):
+    if what[0] in "FM":
+        return (10 * int(what[1:]) + 80) * (1 + (what[0] == "M"))
+    return STEPS[what]
+
+
+def flooded(home, engine, args, want):
+    """The most of its bound that a call took, and what is wrong. It is over at the first call that takes more."""
+    p = subprocess.Popen([home / f"{engine}.bin", *map(str, args)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    worst, calls, steps, again, moved, bounds, rest = 0.0, 0, 0, 0, 0, 0, b""
+    while part := p.stderr.read(1 << 20):
+        lines = (rest + part).split(b"\n")
+        rest = lines.pop()
+        # A call that has not ended and is over every bound already would go on for hours.
+        endless = len(rest) > 1000000 and rest.count(b"x") > 1000000
+        for line in lines:
+            m = re.fullmatch(rb"([xgm]*)([a-zA-Z]\d*)", line)
+            if not m:
+                p.kill()
+                p.wait()
+                return "", f"the program said {line[-200:]!r}"
+            used, bound = m[1].count(b"x"), allowed(m[2].decode())
+            calls, steps, again, moved, bounds, worst = calls + 1, steps + used, again + m[1].count(b"g"), moved + m[1].count(b"m"), bounds + bound, max(worst, used / bound)
+            if used > bound:
+                break
+        if worst > 1 or endless:
+            p.kill()
+            p.wait()
+            return "", f"call {calls + endless} took {'over 1000000' if endless else used} steps and may take {'fewer' if endless else bound}"
+    said = p.stdout.read().decode(errors="replace").strip()
+    if p.wait() != 0 or said != want:
+        return "", f"want {want!r}, got {said[-200:]!r} {rest[-300:]!r}, exit {p.returncode}"
+    if steps < calls:
+        return "", f"{steps} steps are counted in {calls} calls, so this counts nothing"
+    if again > 3 * bounds or moved > 3 * calls:
+        return "", f"growing took {again} steps and may take {3 * bounds}; {moved} attributes moved for {calls} calls"
+    return f"{steps / calls:.1f} steps a call, at most {worst:.2f} of the bound; growing {again / bounds:.2f} of all bounds", ""
+
+
+def floods(tree, engines, only, bad):
+    """The `flood.` rows, in programs of their own, from copies that count; how many ran."""
+    ran = 0
+    for flat in (False, True):
+        chosen = {k: v for k, v in FLOODS.items() if v[0] == flat and (not only or k in only)}
+        slots = flat and (not only or "flood.one-slot" in only)
+        if not chosen and not slots or not [x for x in engines if x in ("native", "release")]:
+            continue
+        work, lacks = ROOT / ".work" / f"flood-{'flat' if flat else 'counted'}", ""
+        try:
+            forms.stage(work, tree.resolve(), steps=True, flat=flat)
+        except forms.NothingHashes as e:
+            lacks = str(e)
+        text = (tree / "tests/regions/flood/main.lu").read_text()
+        for form in FORMS:
+            # Numbers of 16 bits are too few for these.
+            if form == "tiny":
+                continue
+            home = lacks or forms.program(work, f"flood-{form}", text.replace(FORMS["narrow"], FORMS[form]))
+            for engine in [x for x in engines if x in ("native", "release")]:
+                wrong = lacks or build(engine, home, False)
+                for name, (_, args, want) in chosen.items():
+                    more, failed = ("", wrong) if wrong else flooded(home, engine, args, want)
+                    ran += 1
+                    bad += [name] if failed else []
+                    print(": ".join(x for x in (f"{result(name, failed)} {name}.{form} {engine}", more, failed) if x), flush=True)
+        if slots:
+            ran += one_slot(tree, engines, lacks, bad)
+    return ran
+
+
+def one_slot(tree, engines, lacks, bad):
+    """Every row of names and attributes once more, where all keys begin in one slot: the same answers."""
+    names, rows = scripts.written(tree)
+    rows, ran = {k: v for k, v in rows.items() if k.startswith(("name.", "attribute."))}, 0
+    work = ROOT / ".work" / "slot"
+    if not lacks:
+        forms.stage(work, tree.resolve(), looks=True, flat=True)
+    for form in FORMS:
+        for engine in [x for x in engines if x in ("native", "release")]:
+            chain = None if lacks else Chain(tree, form, engine, work)
+            wrong = lacks or chain.wrong
+            for name, (calls, want) in rows.items():
+                got = [] if wrong else chain.answers(calls, want)
+                wrong = wrong or ("" if scripts.same(got, want) else f"{name}: {scripts.difference(got, want)}")
+            ran += 1
+            say(f"flood.one-slot.{form}", engine, wrong, bad)
+    return ran
+
+
 def result(name, wrong):
     """The word for a run. What is only recorded passes nothing."""
     if wrong:
@@ -214,11 +314,21 @@ def result(name, wrong):
 class Chain:
     """The program of tests/chain in one form and on one engine, which runs scripts of calls."""
 
-    def __init__(self, tree, form, engine):
-        self.engine, self.home = engine, WORK / f"chain-{form}"
+    def __init__(self, tree, form, engine, work=WORK):
+        self.engine, self.home = engine, work / f"chain-{form}"
         if not self.home.exists():
-            forms.program(WORK, f"chain-{form}", (tree / "tests/chain/main.lu").read_text().replace(FORMS["narrow"], FORMS[form]))
+            forms.program(work, f"chain-{form}", (tree / "tests/chain/main.lu").read_text().replace(FORMS["narrow"], FORMS[form]))
         self.wrong = build(engine, self.home) if engine in ("native", "release") else ""
+
+    def parts(self, calls, names, impossible):
+        """What a long script makes it say. The checked machine ends after so many steps, so it gets a few documents at a time."""
+        begins = [i for i, x in enumerate(calls) if x == "new"]
+        many = 10 if self.engine == "checked" else len(begins)
+        cuts, out = [*begins[::many], len(calls)], []
+        for a, b in zip(cuts, cuts[1:]):
+            part = calls[a:b]
+            out += self.answers(part, model.answers(part, names, impossible))
+        return out
 
     def asserted(self, trouble, want):
         """A built program says where an `assert` stopped it, and not its words. They stand there in the source. Of an optimized build they are not asked:
@@ -243,7 +353,7 @@ class Chain:
         else:
             command = [forms.WOLF, "conform-run", "main.lu", "--json", "--checked", *("--argv-hex=" + x.encode().hex() for x in ("main", "script"))]
         try:
-            got = subprocess.run(command, cwd=self.home, capture_output=True, timeout=SECONDS, env={**os.environ, "WOLF_STD": str(forms.WOLF.parent / "std")})
+            got = subprocess.run(command, cwd=self.home, capture_output=True, timeout=SECONDS, env=forms.ENV)
         except subprocess.TimeoutExpired:
             return [f"more than {SECONDS} s"]
         said, trouble = got.stdout.decode(errors="replace"), got.stderr.decode(errors="replace")
@@ -303,7 +413,7 @@ def chained(tree, form, engine, only, bad):
         ran += 1
         if calls is want:
             want = model.answers(calls, names, scripts.IMPOSSIBLE[form])
-        got = [] if chain.wrong else chain.answers(calls, want)
+        got = [] if chain.wrong else chain.answers(calls, want) if name != "random.chains" else chain.parts(calls, names, scripts.IMPOSSIBLE[form])
         say(f"{name}.{form}", engine, chain.wrong or ("" if scripts.same(got, want) else scripts.difference(got, want)), bad)
     return ran
 
@@ -350,7 +460,7 @@ def main():
                 print(f"SKIP {name} {engine}: it is counted on Linux alone. This is no pass")
                 continue
             ran += 1
-            more, wrong = "", build(engine, home) if engine in ("native", "release") else ""
+            more, wrong = "", build(engine, home, program != "large") if engine in ("native", "release") else ""
             if not wrong:
                 if program == "peak":
                     more, wrong = peaks(home, form, a.peaks)
@@ -366,6 +476,7 @@ def main():
     for form in FORMS:
         for engine in a.engine or ENGINES:
             ran += chained(a.tree, form, engine, a.row, bad)
+    ran += floods(a.tree, a.engine or ENGINES, a.row, bad)
     only = sum(x.startswith("recorded ") for x in lines)
     print("RED" if bad or not ran else "GREEN", f"rows: {ran - only} runs judged, {only} recorded")
     return 1 if bad or not ran else 0
