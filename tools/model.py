@@ -388,12 +388,15 @@ def chains(seed, count, names, longest=60):
                     do(r.choice([f"insert {t.n} {x.n} {b}" if b else f"append {t.n} {x.n}", f"hang {t.n} {x.n} {b}"]))
             elif what < 0.80 and inside:
                 do(f"take_out {r.choice(inside).n}")
-            elif what < 0.90:
+            elif what < 0.87:
                 a = r.choice(tops)
                 may = [t for t in tops if t is not a and not (a.kids and a in d.above(t))]
                 if may:
                     do(f"move_children {a.n} {r.choice(may).n}")
-            elif what < 0.96:
+            elif what < 0.93:
+                x, note = r.choice(d.nodes), r.choice((TEXT_ROOM, ATTRIBUTE_ROOM))
+                do(f"note_add {x.n} {note} {r.randint(0, 9)} {r.randint(0, 9)} 0 {len(script)}" if d.table.find(x.n, note) is None else f"note_drop {x.n} {note}")
+            elif what < 0.97:
                 empty = [x for x in d.nodes if x.name == template and x.kind == ELEMENT and not x.content]
                 free = [f for f in d.nodes if f.kind == FRAGMENT and not f.host]
                 may = [(x, f) for x in empty for f in free if f not in d.above(x)]
@@ -406,6 +409,7 @@ def chains(seed, count, names, longest=60):
         script += [f"look {x.n}" for x in d.nodes]
         script += [f"content {x.n}" for x in d.nodes if x.name == template] + [f"host {x.n}" for x in d.nodes if x.kind == FRAGMENT]
         script += [f"{y} {x.n}" for x in d.nodes if x.kind == DOCTYPE for y in ("public_id", "system_id")]
+        script += [f"note {x.n} {y}" for x in d.nodes for y in (TEXT_ROOM, ATTRIBUTE_ROOM)]
         roots = [x for x in d.nodes if x.up is None]
         script += [f"{y} {x.n}" for x in roots for y in ("order", "dump")]
         some = r.choice(d.nodes)
@@ -431,6 +435,10 @@ def run_one(d, line):
         d.hung(w[0], *v)
     elif w[0] == "hang":
         d.hung("hang", v[0], v[1], v[2] or None)
+    elif w[0] == "note_add":
+        d.table.add(v[0], v[1], tuple(v[2:]))
+    elif w[0] == "note_drop":
+        d.table.drop(v[0], v[1])
     else:
         getattr(d, w[0])(*v)
     return ()
