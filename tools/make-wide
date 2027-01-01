@@ -31,6 +31,9 @@ pub fn of(n: int) -> Place { n as Place }
 
 /// The number of a place.
 pub fn number(p: Place) -> int { p as int }
+
+/// The bytes that so many places take.
+pub fn bytes(count: int) -> int { 8 * count }
 '''
 TINY = '''/// A place in a table, in 16 bits: for tests, which can reach its edge.
 pub type Place = distinct u16
@@ -46,6 +49,9 @@ pub fn of(n: int) -> Place { n as u16 as Place }
 
 /// The number of a place.
 pub fn number(p: Place) -> int { p as u16 as int }
+
+/// The bytes that so many places take.
+pub fn bytes(count: int) -> int { 2 * count }
 '''
 # The form "32" is that of the control.
 FORMS = {"64": ("wide", "wide.", WIDE), "16": ("tests/tiny", "tests.tiny.", TINY), "32": ("wide", "wide.", "")}

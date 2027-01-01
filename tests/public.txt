@@ -61,6 +61,7 @@ narrow.doc fn up
 narrow.doc struct Doc
 narrow.place const IMPOSSIBLE
 narrow.place const LAST
+narrow.place fn bytes
 narrow.place fn number
 narrow.place fn of
 narrow.place type Place
