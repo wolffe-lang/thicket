@@ -1,0 +1,115 @@
+//! A small document whose nodes lie in seven lists, one for each fact. It has just enough to build and walk a tree: it is what the proof of two
+//! widths in one program and the comparison of layouts run on.
+
+use thicket.narrow.place
+
+/// The marks of a node: a text and not an element; in no tree.
+const TEXT: int = 1
+
+const LOOSE: int = 2
+
+/// A small document.
+pub struct Doc {
+    up: List[place.Place],
+    first: List[place.Place],
+    next: List[place.Place],
+    prev: List[place.Place],
+    one: List[place.Place],
+    two: List[place.Place],
+    bits: List[u16],
+    text: List[byte],
+}
+
+/// A document with its root alone, and room for so many nodes and bytes.
+pub fn doc(nodes: int, bytes: int) -> Doc {
+    var d = Doc {
+        up: List[place.Place](),
+        first: List[place.Place](),
+        next: List[place.Place](),
+        prev: List[place.Place](),
+        one: List[place.Place](),
+        two: List[place.Place](),
+        bits: List[u16](),
+        text: List[byte](),
+    }
+    (mut d.up).reserve(nodes)
+    (mut d.first).reserve(nodes)
+    (mut d.next).reserve(nodes)
+    (mut d.prev).reserve(nodes)
+    (mut d.one).reserve(nodes)
+    (mut d.two).reserve(nodes)
+    (mut d.bits).reserve(nodes)
+    (mut d.text).reserve(bytes)
+    let _root = node(mut d, 0, 0, 0)
+    d
+}
+
+fn node(mut d: Doc, one: int, two: int, bits: int) -> int {
+    let n = d.up.len
+    (mut d.up).push(place.of(0))
+    (mut d.first).push(place.of(0))
+    (mut d.next).push(place.of(0))
+    (mut d.prev).push(place.of(0))
+    (mut d.one).push(place.of(one))
+    (mut d.two).push(place.of(two))
+    (mut d.bits).push(bits as u16)
+    n
+}
+
+/// Whether so many nodes and bytes more can be counted.
+pub fn fits(d: Doc, nodes: int, bytes: int) -> bool {
+    nodes <= place.IMPOSSIBLE - d.up.len && bytes <= place.IMPOSSIBLE - d.text.len
+}
+
+/// A new element, in no tree yet.
+pub fn element(mut d: Doc, name: int) -> int {
+    node(mut d, name, 0, LOOSE)
+}
+
+/// A new text of the bytes in a part of `src`, in no tree yet.
+pub fn text(mut d: Doc, src: List[byte], from: int, to: int) -> int {
+    let at = d.text.len
+    for i in from..to { (mut d.text).push(src[i]) }
+    node(mut d, to - from, at, LOOSE + TEXT)
+}
+
+/// Hangs a new node behind the last child of `top`.
+pub fn append(mut d: Doc, top: int, n: int) {
+    assert(d.bits[n] as int & LOOSE != 0)
+    d.bits[n] = (d.bits[n] as int & TEXT) as u16
+    d.up[n] = place.of(top)
+    let head = place.number(d.first[top])
+    if head == 0 {
+        d.first[top] = place.of(n)
+        d.prev[n] = place.of(n)
+    } else {
+        let last = place.number(d.prev[head])
+        d.next[last] = place.of(n)
+        d.prev[n] = place.of(last)
+        d.prev[head] = place.of(n)
+    }
+}
+
+/// How many nodes there are, with the root.
+pub fn count(d: Doc) -> int { d.up.len }
+
+/// The parent of a node.
+pub fn up(d: Doc, n: int) -> int { place.number(d.up[n]) }
+
+/// The first child of a node, or 0.
+pub fn first(d: Doc, n: int) -> int { place.number(d.first[n]) }
+
+/// The next sibling of a node, or 0.
+pub fn next(d: Doc, n: int) -> int { place.number(d.next[n]) }
+
+/// The name of an element, or the length of a text.
+pub fn one(d: Doc, n: int) -> int { place.number(d.one[n]) }
+
+/// Where a text begins.
+pub fn two(d: Doc, n: int) -> int { place.number(d.two[n]) }
+
+/// Whether a node is a text.
+pub fn is_text(d: Doc, n: int) -> bool { d.bits[n] as int & TEXT != 0 }
+
+/// One byte of the text.
+pub fn byte_at(d: Doc, at: int) -> byte { d.text[at] }

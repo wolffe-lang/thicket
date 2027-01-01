@@ -1,0 +1,169 @@
+//! What is done with a small document, the same for either layout: `tools/forms.py` puts this file into `records` too.
+
+/// How many nodes `build` makes in one turn.
+const BLOCK: int = 25
+
+/// The next node in document order inside of `top`, or 0 after the last.
+pub fn following(d: Doc, n: int, top: int) -> int {
+    let child = first(d, n)
+    if child != 0 then return child
+    var x = n
+    while x != top {
+        let sibling = next(d, x)
+        if sibling != 0 then return sibling
+        x = up(d, x)
+    }
+    0
+}
+
+fn put(mut d: Doc, top: int, name: int) -> int {
+    let n = element(mut d, name)
+    append(mut d, top, n)
+    n
+}
+
+fn say(mut d: Doc, top: int, src: List[byte]) {
+    let n = text(mut d, src, 0, src.len)
+    append(mut d, top, n)
+}
+
+/// Builds a tree of so many nodes, in the shape of a book's chapter: blocks of a section, an article, a heading, and four paragraphs in a
+/// `div`, each with a text, an emphasized text and a text. A text is the whole of `src`.
+pub fn build(mut d: Doc, nodes: int, src: List[byte]) {
+    let body = put(mut d, 0, 1)
+    let main = put(mut d, body, 2)
+    while count(d) + BLOCK <= nodes {
+        let section = put(mut d, main, 3)
+        let article = put(mut d, section, 4)
+        let heading = put(mut d, article, 5)
+        say(mut d, heading, src)
+        let div = put(mut d, article, 6)
+        for _ in 0..4 {
+            let p = put(mut d, div, 7)
+            say(mut d, p, src)
+            let em = put(mut d, p, 8)
+            say(mut d, em, src)
+            say(mut d, p, src)
+        }
+    }
+    while count(d) < nodes { let _rule = put(mut d, main, 9) }
+}
+
+fn put_inside(mut d: Doc, top: int, name: int) -> int {
+    var n: int = 0
+    region making { n = element(mut d, name) }
+    region hanging { append(mut d, top, n) }
+    n
+}
+
+fn say_inside(mut d: Doc, top: int, src: List[byte]) {
+    var n: int = 0
+    region making { n = text(mut d, src, 0, src.len) }
+    region hanging { append(mut d, top, n) }
+}
+
+/// The same tree, with a region of its own around each call that changes the document.
+pub fn build_inside(mut d: Doc, nodes: int, src: List[byte]) {
+    let body = put_inside(mut d, 0, 1)
+    let main = put_inside(mut d, body, 2)
+    while count(d) + BLOCK <= nodes {
+        let section = put_inside(mut d, main, 3)
+        let article = put_inside(mut d, section, 4)
+        let heading = put_inside(mut d, article, 5)
+        say_inside(mut d, heading, src)
+        let div = put_inside(mut d, article, 6)
+        for _ in 0..4 {
+            let p = put_inside(mut d, div, 7)
+            say_inside(mut d, p, src)
+            let em = put_inside(mut d, p, 8)
+            say_inside(mut d, em, src)
+            say_inside(mut d, p, src)
+        }
+    }
+    while count(d) < nodes { let _rule = put_inside(mut d, main, 9) }
+}
+
+/// Goes over the whole document once and adds up the names and lengths.
+pub fn walk(d: Doc) -> int {
+    var sum: int = 0
+    var n: int = 0
+    loop {
+        sum += one(d, n)
+        n = following(d, n, 0)
+        if n == 0 then return sum
+    }
+}
+
+/// For each node the search for an ancestor with a name, as a selector's: how many have one.
+pub fn below(d: Doc, name: int) -> int {
+    var found: int = 0
+    for n in 1..count(d) {
+        var x = up(d, n)
+        while x != 0 && one(d, x) != name { x = up(d, x) }
+        if x != 0 { found += 1 }
+    }
+    found
+}
+
+/// Reads a document out of a source in which `<` and a byte open an element of that name, `>` closes the last one, and all else is text. Before each
+/// node it asks whether that fits; if not it stops and answers false. With `inside` each changing call is made from inside of a shorter region.
+pub fn read(mut d: Doc, src: List[byte], inside: bool) -> bool {
+    var top: int = 0
+    var at: int = 0
+    while at < src.len {
+        let b = src[at] as int
+        if b == 62 {
+            top = up(d, top)
+            at += 1
+            continue
+        }
+        var to = at
+        if b != 60 {
+            while to < src.len && src[to] as int != 60 && src[to] as int != 62 { to += 1 }
+        }
+        if !fits(d, 1, to - at) then return false
+        var n: int = 0
+        if inside {
+            region making { n = made(mut d, src, at, to) }
+            region hanging { append(mut d, top, n) }
+        } else {
+            n = made(mut d, src, at, to)
+            append(mut d, top, n)
+        }
+        if b == 60 {
+            top = n
+            at += 2
+        } else {
+            at = to
+        }
+    }
+    true
+}
+
+fn made(mut d: Doc, src: List[byte], at: int, to: int) -> int {
+    if to == at then element(mut d, src[at + 1] as int) else text(mut d, src, at, to)
+}
+
+/// The tree, a line for each node: two blanks for each step down, then `<`, the name and `>`, or the text in quotes.
+pub fn dump(d: Doc, mut out: List[byte]) {
+    var n = following(d, 0, 0)
+    while n != 0 {
+        var x = up(d, n)
+        while x != 0 {
+            (mut out).push(32 as byte)
+            (mut out).push(32 as byte)
+            x = up(d, x)
+        }
+        if is_text(d, n) {
+            (mut out).push(34 as byte)
+            for i in two(d, n)..two(d, n) + one(d, n) { (mut out).push(byte_at(d, i)) }
+            (mut out).push(34 as byte)
+        } else {
+            (mut out).push(60 as byte)
+            (mut out).push(one(d, n) as byte)
+            (mut out).push(62 as byte)
+        }
+        (mut out).push(10 as byte)
+        n = following(d, n, 0)
+    }
+}
