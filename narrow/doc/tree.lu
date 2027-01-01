@@ -120,11 +120,6 @@ pub fn system_id(d: Doc, n: int) -> names.Span {
     identifier(d, n, 2)
 }
 
-/// Where the text of a name is.
-pub fn name_text(d: Doc, name: int) -> names.Span {
-    names.Span { fixed: true, from: names.from_of(name), to: names.to_of(name) }
-}
-
 /// Makes a node that stands under none: seven stores.
 fn make(mut d: Doc, kind: int, one: int, two: int) -> int {
     let n = d.up.len
@@ -145,15 +140,16 @@ fn is_part(src: List[byte], from: int, to: int) -> bool { from >= 0 && from <= t
 /// Copies bytes behind the document's text, and says where they begin there.
 fn keep(mut d: Doc, src: List[byte], from: int, to: int) -> int {
     let at = d.text.len
-    for i in from..to { (mut d.text).push(src[i]) }
+    for i in from..to {
+        // step if (i - from) % 8 == 0
+        (mut d.text).push(src[i])
+    }
     at
 }
 
-fn is_name(name: int) -> bool { name >= 0 && name < names.COUNT }
-
 /// Makes an element.
 pub fn element(mut d: Doc, name: int) -> int {
-    assert(is_name(name), "element: there is no such name")
+    assert(is_name(d, name), "element: there is no such name")
     make(mut d, ELEMENT, name, 0)
 }
 
@@ -173,7 +169,7 @@ pub fn comment(mut d: Doc, src: List[byte], from: int, to: int) -> int {
 
 /// Makes a processing instruction with its target.
 pub fn instruction(mut d: Doc, name: int, src: List[byte], from: int, to: int) -> int {
-    assert(is_name(name), "instruction: there is no such name")
+    assert(is_name(d, name), "instruction: there is no such name")
     assert(is_part(src, from, to), "instruction: these places are not in the source")
     let at = keep(mut d, src, from, to)
     let n = make(mut d, INSTRUCTION, to - from, at)
@@ -191,7 +187,7 @@ pub fn doctype(
     system_from: int,
     system_to: int,
 ) -> int {
-    assert(is_name(name), "doctype: there is no such name")
+    assert(is_name(d, name), "doctype: there is no such name")
     let no_public = public_from == -1 && public_to == -1
     let no_system = system_from == -1 && system_to == -1
     assert(
