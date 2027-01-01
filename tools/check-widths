@@ -303,7 +303,8 @@ def main():
         record = show_counts(gate, *a.nodes)
     if a.json:
         a.json.write_text(json.dumps(record, indent=1) + "\n")
-    print("RED" if gate.bad else "GREEN", "region.two-widths")
+    counted = a.part == "answers" or (platform.system(), platform.machine()) == ("Linux", "x86_64")
+    print("RED" if gate.bad else "GREEN", "region.two-widths" + ("" if counted else ", but for the counts of points 5 and 6, which are judged on Linux on x86-64 alone"))
     return 1 if gate.bad else 0
 
 
