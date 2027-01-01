@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The row `region.small-calls`: whether an optimized build leaves calls to the smallest functions in the loops that matter, and what that costs.
 
-    python3 -I tools/check-calls [--only-types] [--programs N] [--planted]
+    python3 -I tools/check-calls [--only-types] [--programs N] [--planted | --links]
 
 What the optimizer leaves standing changes with code that has nothing to do with a loop (wolf-lang#1700). So the same two loops of bench/narrow/tour, a walk
 over a whole document and a search for an ancestor from each node, are built into 13 programs that differ only in functions beside them, which are made here
@@ -11,7 +11,11 @@ from a seed. Counted are, for each program, for the plain release build and for 
 Nothing is judged by these figures: the row says `recorded`, and only a run without them fails. It also says whether in any of the programs a loop of the
 plain build has a call for every hundredth node or more, and over a tenth more instructions than the same loop with `--one-unit`. They are counted on Linux
 alone. With --planted `place.number` is spoiled so that it must stay a call, and every loop must then show one call for a node or more, or the counter sees
-nothing. Each call is then a link that is followed, and a walk may follow at most three for a node: that is held too. With --only-types every program goes through the compiler without being built."""
+nothing. With --only-types every program goes through the compiler without being built.
+
+With --links a bar is held: a walk over a whole document follows at most three links for each node. `place.number` is spoiled in the same way, so that each
+link that is read is a call, and the walk of bench/narrow/tour reads nothing else of the document. The same is counted with a `following` that asks for the
+first child twice, which must be over the bar in every build and form."""
 import argparse
 import json
 import random
@@ -28,6 +32,7 @@ import steps  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / ".work" / "calls"
 SEED = "thicket: code beside the loops, 1"
+LINKS = 3
 PROGRAMS = (0, 1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 20, 24)
 NODES = (20000, 120000)
 
@@ -50,6 +55,14 @@ def spoil(path, whole):
     path.write_text(text.replace(found[0], f"#[consttime(public(p))]\npub fn number(p: Place) -> int {{\n    {body}\n}}\n"))
 
 
+def ask_twice(path):
+    """Makes `following` read the link to the first child a second time."""
+    text, once = path.read_text(), "    let child = first(d, n)\n    if child != 0 then child else past(d, n, top)\n"
+    if text.count(once) != 1:
+        raise SystemExit(f"FAIL links: {path} has another `following` than this tool knows")
+    path.write_text(text.replace(once, once.replace("if child != 0", "if first(d, n) != 0")))
+
+
 def alone(text):
     """The program with the ordinary form alone."""
     text = re.sub(r"(?m)^use thicket\.wide\..*\n", "", text)
@@ -60,12 +73,14 @@ def alone(text):
     return text
 
 
-def program(k, planted, both=True):
-    work = WORK / f"{k}{'-planted' if planted else ''}"
+def program(k, planted, both=True, twice=False):
+    work = WORK / f"{k}{'-planted' if planted else ''}{'-twice' if twice else ''}"
     tree = forms.stage(work)
     if planted:
         for form, whole in (("narrow", False), ("wide", True)):
             spoil(tree / form / "place/place.lu", whole)
+            if twice:
+                ask_twice(tree / form / "doc/tree.lu")
     text = (ROOT / "bench/calls/main.lu").read_text()
     if k:
         (tree / "beside").mkdir()
@@ -113,6 +128,25 @@ def figures(home, k, planted):
     return rows
 
 
+def links():
+    """Counts the links of a walk, as they are and with the fault; how many counts are not as they must be."""
+    bad = 0
+    for twice in (False, True):
+        home = program(0, True, True, twice)
+        for how in ((), ("--one-unit",)):
+            got = run(forms.WOLF, "build", "--error-limit=0", "--release", *how, "main.lu", "-o", "main.bin", cwd=home)
+            if got.returncode != 0:
+                raise SystemExit(f"FAIL links: {(got.stdout + got.stderr)[-1500:]}")
+            for form in ("narrow", "wide"):
+                one, two = (carried(home, [form, "walk", NODES[0], turns]) for turns in (1, 2))
+                each = (two - one) / NODES[0]
+                good = each > LINKS if twice else 1 <= each <= LINKS
+                bad += not good
+                print(f"{'PASS' if good else 'FAIL'} links{', planted' if twice else ''}: {form}, {'one unit' if how else 'plain'}: {each:.3f} for each node, {'which must be over' if twice else 'at most'} {LINKS}", flush=True)
+    print("RED links" if bad else "GREEN links: at most 3 for each node in both builds and forms, and the planted fault is over that in all four")
+    return 1 if bad else 0
+
+
 def built(home):
     """How long it takes to build a program, and how large it is."""
     begun = time.monotonic()
@@ -127,11 +161,14 @@ def main():
     p.add_argument("--only-types", action="store_true")
     p.add_argument("--programs", type=int, default=len(PROGRAMS))
     p.add_argument("--planted", action="store_true")
+    p.add_argument("--links", action="store_true")
     a = p.parse_args()
     chosen, bad = PROGRAMS[:a.programs], 0
     if not a.only_types and sys.platform == "darwin":
         print("SKIP region.small-calls: calls are counted on Linux alone. This is no pass")
         return 0
+    if a.links and not a.only_types:
+        return links()
     rows = []
     if a.only_types:
         chosen = [*chosen, None]
@@ -150,8 +187,8 @@ def main():
         return 1 if bad else 0
     (WORK / "calls.json").write_text(json.dumps(rows, indent=1) + "\n")
     if a.planted:
-        blind = [x for x in rows if x["calls"] < 1 or x["loop"] == "walk" and x["calls"] > 3]
-        print(f"{'RED' if blind else 'GREEN'} region.small-calls, planted: {len(rows) - len(blind)} of {len(rows)} loops show a call for each node, and no walk follows over 3 links for one")
+        blind = [x for x in rows if x["calls"] < 1]
+        print(f"{'RED' if blind else 'GREEN'} region.small-calls, planted: {len(rows) - len(blind)} of {len(rows)} loops show a call for each node")
         return 1 if blind else 0
     whole = {(x["beside"], x["form"], x["loop"]): x["each"] for x in rows if x["build"] == "one-unit"}
     dear = [(x, whole[x["beside"], x["form"], x["loop"]]) for x in rows if x["build"] == "plain"]
