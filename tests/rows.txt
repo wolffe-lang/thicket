@@ -10,5 +10,7 @@ region.gives-back.tiny native release checked lupin
 region.gives-back.wide native release checked lupin
 region.peak.narrow release
 region.peak.wide release
+region.reserve.narrow release
+region.reserve.wide release
 region.two-widths native release checked lupin
 source.skips

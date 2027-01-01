@@ -1,0 +1,44 @@
+//! Documents one after the other, each in a region of its own, for tools/check-rows to count what the runtime keeps of one for the next:
+//! `main COUNT NODES ROOM`. With ROOM `none` the tables begin empty and grow by doubling; otherwise they are given their room at once. It says what the last
+//! one came to, and then, read while the program still runs, how many KiB more of its own memory Linux saw after each document than before the first.
+
+use thicket.narrow.columns as document
+
+const SAID: str = "text"
+
+/// What Linux says of this process, `RssAnon` in KiB, or 0 where there is no such file.
+fn resident() -> int {
+    let fd = fs_open("/proc/self/status") else |_| { return 0 }
+    let said = fs_read_chunk(fd, 65536) else |_| List[byte]()
+    fs_close(fd) else |_| {}
+    let text = str_from_utf8(said) else |_| ""
+    for line in text.lines() {
+        if line.starts_with("RssAnon:") {
+            for word in line.words() {
+                let n = word.to_int() else -1
+                if n >= 0 then return n
+            }
+        }
+    }
+    0
+}
+
+fn main() -> int {
+    let args = env_args()
+    let count = args[0].to_int() else 0
+    let nodes = args[1].to_int() else 0
+    let room = if args[2] == "none" then 0 else nodes
+    var sum: int = 0
+    var before: int = 0
+    region first { before = resident() }
+    for _ in 0..count {
+        region page {
+            var d = document.doc(room, 4 * room)
+            document.build(mut d, nodes, SAID.bytes())
+            sum = document.walk(d) + document.count(d)
+        }
+        region reading { print("kept {resident() - before}") }
+    }
+    print("{sum}")
+    0
+}
