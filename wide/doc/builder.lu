@@ -1,58 +1,393 @@
-//! What finds equal names and equal values. Nothing of it works yet.
+//! Names and values, and what finds equal ones while a document is changed. It is beside the document, so that one that is only read does not carry it.
+//!
+//! Names and values are found by their bytes: by slots, which a hash of the bytes chooses and of which at most half as many are taken as there are, and in a slot
+//! with more than one key by a tree of their bits. So whatever keys a file has, one of L bytes is found in at most 10 L + 80 steps. Each byte counts as nine
+//! bits, a 1 and then its own from the highest down, and behind the last stand zeros, so that no key is the beginning of another; before them all come the 64
+//! bits of a name's namespace. Who goes down a tree and comes to a place behind the end of his own key goes no further: his key is not there, and the entry
+//! names one key below it, with which he can find where the two first differ.
 
-/// Beside a document while it is changed: what finds the number of a name or a value by its bytes.
-pub struct Builder {
-    known: int,
+use thicket.names
+use thicket.wide.place
+
+// What is below an entry of a tree of bytes on either side, and the key for which the entry was made.
+struct Below {
+    zero: place.Place,
+    one: place.Place,
+    key: place.Place,
 }
 
-/// A new one, for a document that may have names and values already.
-pub fn builder(d: Doc) -> Builder { Builder { known: d.mode * 0 - 7 } }
+// Finds the keys of a list. A slot, and what is below an entry, is as a tree of `forks.lu`: -1, or twice the number of an entry, or of a key and 1. Nothing is
+// ever taken out.
+struct Finds {
+    hashes: List[u32],
+    slots: List[int],
+    // How many of the slots are numbered by a hash: 2 to the power of this.
+    power: int,
+    // The entries: four times the place, and in the two lowest bits which sides are keys; and what is below.
+    at: List[int],
+    below: List[Below],
+    forks: int,
+}
 
-/// The number of a name in a namespace. It is made if there is none.
-pub fn name_of(
-    mut d: Doc,
-    mut b: Builder,
-    namespace: int,
+// An element with many attributes: the tree of their names, and how many of them it has, and how often anything had been dropped then.
+struct Large {
+    node: int,
+    tree: int,
+    known: int,
+    dropped: int,
+}
+
+/// Beside a document while it is changed: what finds the number of a name or a value by its bytes, and an attribute of an element that has many. There may be
+/// several for one document, used by turns: each first takes in what was added without it.
+pub struct Builder {
+    names: Finds,
+    values: Finds,
+    large: List[Large],
+    // The trees of numbers: one that finds the large elements, and one for each of them.
+    forks: Forks,
+    elements: int,
+    // Which of the large elements was asked for last.
+    here: int,
+}
+
+/// A new one, for a document that may have names and values already. It looks at them when it is first used.
+pub fn builder(d: Doc) -> Builder {
+    Builder {
+        names: no_finds(),
+        values: no_finds(),
+        large: List[Large](),
+        forks: Forks { list: List[Fork](), free: 0 },
+        elements: NOTHING,
+        here: 0,
+    }
+}
+
+fn no_finds() -> Finds {
+    Finds {
+        hashes: List[u32](),
+        slots: List[int](),
+        power: 0,
+        at: List[int](),
+        below: List[Below](),
+        forks: 0,
+    }
+}
+
+// ---- keys made of bytes: those of names if `named`, and of values if not
+
+fn key_space(d: Doc, named: bool, k: int) -> int {
+    if named then place.number(d.names[k].space) else 0
+}
+
+fn key_from(d: Doc, named: bool, k: int) -> int {
+    place.number(if named then d.names[k].from else d.values[k].from)
+}
+
+fn key_size(d: Doc, named: bool, k: int) -> int {
+    place.number(if named then d.names[k].size else d.values[k].size)
+}
+
+/// The bit of a key at a place.
+fn bit_at(src: List[byte], from: int, size: int, space: int, at: int) -> int {
+    if at < 64 then return space >> 63 - at & 1
+    let i = (at - 64) / 9
+    if i >= size then return 0
+    let bit = (at - 64) % 9
+    if bit == 0 then 1 else src[from + i] as int >> 8 - bit & 1
+}
+
+/// The first place in which a key differs from that of number k, or -1 if it is the same.
+fn first_change(
+    d: Doc,
+    named: bool,
+    k: int,
     src: List[byte],
     from: int,
-    to: int,
+    size: int,
+    space: int,
 ) -> int {
-    d.mode = -7
-    b.known = -7
-    -7
+    let space2 = key_space(d, named, k)
+    if space != space2 then return 63 - highest(space ^ space2)
+    let from2 = key_from(d, named, k)
+    let size2 = key_size(d, named, k)
+    var i: int = 0
+    while i < size && i < size2 && src[from + i] == d.text[from2 + i] {
+        // step if i % 8 == 0
+        i += 1
+    }
+    if i == size || i == size2 then return if size == size2 then -1 else 64 + 9 * i
+    64 + 9 * i + 8 - highest(src[from + i] as int ^ d.text[from2 + i] as int)
 }
 
-/// The number of a name, or -1 if neither the fixed list nor the document has it.
-pub fn find_name(d: Doc, namespace: int, src: List[byte], from: int, to: int) -> int { -7 }
+/// What is below an entry on one side.
+fn under(t: Finds, f: int, right: int) -> int {
+    2 * place.number(if right == 1 then t.below[f].one else t.below[f].zero) +
+        (t.at[f] >> right & 1)
+}
+
+fn set_under(mut t: Finds, f: int, right: int, x: int) {
+    t.at[f] = (t.at[f] | 1 << right) - (1 - (x & 1)) * (1 << right)
+    if right == 1 { t.below[f].one = place.of(x >> 1) } else { t.below[f].zero = place.of(x >> 1) }
+}
+
+/// Where the search for a hash begins.
+fn start(hash: int, power: int) -> int {
+    if power <= 32 then hash >> 32 - power else hash << power - 32
+}
+
+/// The one key that can be that of some bytes, or, if those are not there, one with which it is found where they belong; -1 if its slot is empty.
+fn candidate(t: Finds, hash: int, src: List[byte], from: int, size: int, space: int) -> int {
+    if t.slots.len == 0 then return -1
+    // step
+    var x = t.slots[start(hash, t.power)]
+    while x >= 0 && x & 1 == 0 {
+        // step
+        let at = t.at[x >> 1] >> 2
+        if at > 64 + 9 * size then return place.number(t.below[x >> 1].key)
+        x = under(t, x >> 1, bit_at(src, from, size, space, at))
+    }
+    if x < 0 then -1 else x >> 1
+}
+
+/// Hangs key k into its slot. `change` is where it first differs from the candidate, or -1 if there was none.
+fn hang_key(mut t: Finds, k: int, src: List[byte], from: int, size: int, space: int, change: int) {
+    let slot = start(t.hashes[k] as int, t.power)
+    let here = 2 * k + 1
+    if change < 0 {
+        t.slots[slot] = here
+        return
+    }
+    var x = t.slots[slot]
+    var above: int = -1
+    var right: int = 0
+    while x & 1 == 0 && t.at[x >> 1] >> 2 < change {
+        // step
+        above = x >> 1
+        right = bit_at(src, from, size, space, t.at[above] >> 2)
+        x = under(t, above, right)
+    }
+    let f = t.forks
+    t.forks += 1
+    if f == t.at.len {
+        (mut t.at).push(0)
+        (mut t.below).push(Below { zero: place.of(0), one: place.of(0), key: place.of(0) })
+    }
+    t.at[f] = 4 * change
+    t.below[f].key = place.of(k)
+    let mine = bit_at(src, from, size, space, change)
+    set_under(mut t, f, mine, here)
+    set_under(mut t, f, 1 - mine, x)
+    if above < 0 { t.slots[slot] = 2 * f } else { set_under(mut t, above, right, 2 * f) }
+}
+
+/// Takes the key that a list got last into the slots. This alone knows how many slots there are at first, and how there get to be more.
+fn take_in(mut t: Finds, d: Doc, named: bool, k: int, hash: int, change: int) {
+    (mut t.hashes).push(hash as u32)
+    if 2 * (k + 1) <= t.slots.len {
+        hang_key(
+            mut t,
+            k,
+            d.text,
+            key_from(d, named, k),
+            key_size(d, named, k),
+            key_space(d, named, k),
+            change,
+        )
+        return
+    }
+    // step grows
+    let more = if t.slots.len == 0 then 16 else t.slots.len
+    for at in 0..t.slots.len { t.slots[at] = NOTHING }
+    for _ in 0..more { (mut t.slots).push(NOTHING) }
+    t.power = if more == 16 && t.slots.len == 16 then 4 else t.power + 1
+    t.forks = 0
+    for i in 0..k + 1 { hang_again(mut t, d, named, i) }
+    // step grown
+}
+
+/// Looks for the place of a key that is in the list, and hangs it there.
+fn hang_again(mut t: Finds, d: Doc, named: bool, k: int) {
+    let from = key_from(d, named, k)
+    let size = key_size(d, named, k)
+    let space = key_space(d, named, k)
+    let near = candidate(t, t.hashes[k] as int, d.text, from, size, space)
+    let change = if near < 0 then -1 else first_change(d, named, near, d.text, from, size, space)
+    hang_key(mut t, k, d.text, from, size, space, change)
+}
+
+/// Takes in all keys that came without this builder.
+fn catch_up(mut t: Finds, d: Doc, named: bool) {
+    let count = if named then d.names.len else d.values.len
+    for k in t.hashes.len..count {
+        let from = key_from(d, named, k)
+        let size = key_size(d, named, k)
+        let space = key_space(d, named, k)
+        let hash = names.hash(d.text, from, from + size, space)
+        let near = candidate(t, hash, d.text, from, size, space)
+        take_in(
+            mut t,
+            d,
+            named,
+            k,
+            hash,
+            if near < 0 then -1 else first_change(d, named, near, d.text, from, size, space),
+        )
+    }
+}
+
+// ---- names
+
+fn is_name(d: Doc, name: int) -> bool { name >= 0 && name < names.COUNT + d.names.len }
+
+fn is_space(d: Doc, space: int) -> bool {
+    space >= names.IN_NONE && space <= names.IN_XMLNS ||
+        space >= 16 && is_name(d, space - 16) && namespace(d, space - 16) == names.IN_NONE
+}
+
+/// The number of a name in a namespace, which is one of the `IN_` numbers of `names`, or 16 more than the number that its address has as a name without a
+/// namespace. The name is made if there is none.
+pub fn name_of(mut d: Doc, mut b: Builder, space: int, src: List[byte], from: int, to: int) -> int {
+    assert(is_space(d, space), "name_of: there is no such namespace")
+    assert(is_part(src, from, to), "name_of: these places are not in the source")
+    let fixed = names.find(space, src, from, to)
+    if fixed >= 0 then return fixed
+    catch_up(mut b.names, d, true)
+    let hash = names.hash(src, from, to, space)
+    let near = candidate(b.names, hash, src, from, to - from, space)
+    let change = if near < 0 then -1 else first_change(d, true, near, src, from, to - from, space)
+    if near >= 0 && change < 0 then return names.COUNT + near
+    let k = d.names.len
+    let begin = keep(mut d, src, from, to)
+    (mut d.names).push(Name {
+        space: place.of(space),
+        from: place.of(begin),
+        size: place.of(to - from),
+    })
+    take_in(mut b.names, d, true, k, hash, change)
+    names.COUNT + k
+}
+
+/// The number of a name, or -1 if neither the fixed list nor the document has it. It goes through the document's own names one by one: right for a name that stands
+/// in a program, and never for as many as a file decides.
+pub fn find_name(d: Doc, space: int, src: List[byte], from: int, to: int) -> int {
+    assert(is_part(src, from, to), "find_name: these places are not in the source")
+    let fixed = names.find(space, src, from, to)
+    if fixed >= 0 then return fixed
+    for k in 0..d.names.len {
+        if first_change(d, true, k, src, from, to - from, space) < 0 then return names.COUNT + k
+    }
+    -1
+}
 
 /// The same, by what a builder knows: for who looks for many.
 pub(pkg) fn find_name_with(
     d: Doc,
     mut b: Builder,
-    namespace: int,
+    space: int,
     src: List[byte],
     from: int,
     to: int,
 ) -> int {
-    b.known = -7
-    -7
+    assert(is_part(src, from, to), "find_name_with: these places are not in the source")
+    let fixed = names.find(space, src, from, to)
+    if fixed >= 0 then return fixed
+    catch_up(mut b.names, d, true)
+    let near = candidate(b.names, names.hash(src, from, to, space), src, from, to - from, space)
+    if near >= 0 && first_change(d, true, near, src, from, to - from, space) < 0 {
+        names.COUNT + near
+    } else {
+        -1
+    }
 }
 
-/// The namespace of a name.
-pub fn namespace(d: Doc, name: int) -> int { -7 }
+/// The namespace of a name: one of the `IN_` numbers, or 16 more than the number that its address has as a name.
+pub fn namespace(d: Doc, name: int) -> int {
+    if name < names.COUNT {
+        names.space_of(name)
+    } else {
+        place.number(d.names[name - names.COUNT].space)
+    }
+}
+
+/// Where the text of a name is: in `LIST` of `names`, or in the document's text.
+pub fn name_text(d: Doc, name: int) -> names.Span {
+    if name < names.COUNT then return names.Span { fixed: true, from: names.from_of(name), to: names.to_of(name) }
+    let from = key_from(d, true, name - names.COUNT)
+    names.Span { fixed: false, from: from, to: from + key_size(d, true, name - names.COUNT) }
+}
+
+// ---- values
 
 /// The number of the value with these bytes. It is made if there is none.
 pub(pkg) fn value_of(mut d: Doc, mut b: Builder, src: List[byte], from: int, to: int) -> int {
-    d.mode = -7
-    b.known = -7
-    -7
+    assert(is_part(src, from, to), "value_of: these places are not in the source")
+    catch_up(mut b.values, d, false)
+    let hash = names.hash(src, from, to, 0)
+    let near = candidate(b.values, hash, src, from, to - from, 0)
+    let change = if near < 0 then -1 else first_change(d, false, near, src, from, to - from, 0)
+    if near >= 0 && change < 0 then return near
+    let v = d.values.len
+    let begin = keep(mut d, src, from, to)
+    (mut d.values).push(Value { from: place.of(begin), size: place.of(to - from) })
+    take_in(mut b.values, d, false, v, hash, change)
+    v
 }
 
 /// Where a value begins in the document's text.
-pub fn value_from(d: Doc, v: int) -> int { -7 }
+pub fn value_from(d: Doc, v: int) -> int { place.number(d.values[v].from) }
 
 /// Where it ends.
-pub fn value_to(d: Doc, v: int) -> int { -7 }
+pub fn value_to(d: Doc, v: int) -> int {
+    place.number(d.values[v].from) + place.number(d.values[v].size)
+}
 
 /// Whether a value has just these letters.
-pub fn value_is(d: Doc, v: int, s: str) -> bool { d.mode == s.len - 777 }
+pub fn value_is(d: Doc, v: int, s: str) -> bool {
+    names.is_same(s, d.text, value_from(d, v), value_to(d, v))
+}
+
+// ---- the attributes of elements that have many: each found by the number of its name, and known by how far behind the element's first it stands
+
+/// Puts the k-th attribute of the large element that is asked for into its tree.
+fn take_attribute(d: Doc, mut b: Builder, name: int, k: int) {
+    let tree = b.large[b.here].tree
+    let first = place.number(d.two[b.large[b.here].node])
+    let other = if tree == NOTHING {
+        0
+    } else {
+        attribute_name(d, first + lead(b.forks, tree, 0, name))
+    }
+    b.large[b.here].tree = hang_leaf(mut b.forks, tree, 0, name, 0, other, k)
+    b.large[b.here].known = k + 1
+}
+
+/// Finds a large element, or begins one, and takes in what it got since.
+fn take_element(d: Doc, mut b: Builder, n: int) {
+    let near = if b.elements == NOTHING then -1 else lead(b.forks, b.elements, 0, n)
+    let other = if near < 0 then -1 else b.large[near].node
+    b.here = if other == n then near else b.large.len
+    if other != n {
+        (mut b.large).push(Large { node: n, tree: NOTHING, known: 0, dropped: d.dropped })
+        b.elements = hang_leaf(mut b.forks, b.elements, 0, n, 0, other, b.here)
+    }
+    if b.large[b.here].dropped != d.dropped {
+        // What is known may be wrong, so it is made anew.
+        give_up(mut b.forks, b.large[b.here].tree)
+        b.large[b.here].tree = NOTHING
+        b.large[b.here].known = 0
+        b.large[b.here].dropped = d.dropped
+    }
+    let first = place.number(d.two[n])
+    var k = b.large[b.here].known
+    while k == 0 || next_attribute(d, first + k - 1) >= 0 {
+        take_attribute(d, mut b, attribute_name(d, first + k), k)
+        k += 1
+    }
+}
+
+/// Where a large element has an attribute of a name; if it has none -1, less the count of those that it has.
+fn seek_large(d: Doc, mut b: Builder, n: int, name: int) -> int {
+    take_element(d, mut b, n)
+    let a = place.number(d.two[n]) + lead(b.forks, b.large[b.here].tree, 0, name)
+    if attribute_name(d, a) == name then a else -1 - b.large[b.here].known
+}

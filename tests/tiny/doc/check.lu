@@ -1,5 +1,6 @@
 //! What holds in every document that is sound.
 
+use thicket.names
 use thicket.tests.tiny.place
 
 /// The numbers of the rules that are broken, from the lowest: none in a sound document.
@@ -7,27 +8,37 @@ use thicket.tests.tiny.place
 ///     1  the links agree in both directions, the last child has none after it, and the first one's `prev` is the last
 ///     2  each node stands in one place; a template and its content name each other
 ///     3  a text lies inside of the document's text, and begins and ends between characters
+///     4  an element's attributes end with a last one, their values are there, and each name is there once
 ///     6  a node says that it has notes just if it has some, and each note is found
 pub fn check(d: Doc) -> List[int] {
     var links = true
     var reached = true
     var texts = true
-    var notes = notes_hold(d)
+    var given = true
+    let notes = notes_hold(d)
     var times = List[int]()
     for n in 0..d.up.len { (mut times).push(if n == 0 || is_loose(d, n) then 1 else 0) }
     for n in 0..d.up.len {
         if !children_hold(d, n, mut times) { links = false }
         if !content_holds(d, n) { reached = false }
         if !text_holds(d, n) { texts = false }
-        if (d.bits[n] as int & HAS_NOTE != 0) != (slot_with(d, n) >= 0) { notes = false }
+        if !attributes_hold(d, n) { given = false }
     }
     for t in times {
         if t != 1 { reached = false }
+    }
+    for v in 0..d.values.len {
+        if !is_between(d, value_from(d, v)) || !is_between(d, value_to(d, v)) { texts = false }
+    }
+    for name in names.COUNT..names.COUNT + d.names.len {
+        let s = name_text(d, name)
+        if !is_between(d, s.from) || !is_between(d, s.to) { texts = false }
     }
     var out = List[int]()
     if !links { (mut out).push(1) }
     if !reached { (mut out).push(2) }
     if !texts { (mut out).push(3) }
+    if !given { (mut out).push(4) }
     if !notes { (mut out).push(6) }
     out
 }
@@ -76,34 +87,54 @@ fn text_holds(d: Doc, n: int) -> bool {
         (s.from < 0 || is_between(d, s.from) && is_between(d, s.to))
 }
 
-/// Whether the slots lead to all notes in use, each once, and all counts are right.
+fn attributes_hold(d: Doc, n: int) -> bool {
+    var a = first_attribute(d, n)
+    if a < 0 then return true
+    if kind(d, n) != ELEMENT then return false
+    var seen = List[int]()
+    while a >= 0 {
+        if a >= d.attributes.len || !is_name(d, attribute_name(d, a)) || attribute_value(d, a) >= d.values.len then return false
+        (mut seen).push(attribute_name(d, a))
+        a = next_attribute(d, a)
+    }
+    (mut seen).sort_by(fn(x: int, y: int) { x < y })
+    for i in 1..seen.len {
+        if seen[i] == seen[i - 1] then return false
+    }
+    true
+}
+
+/// Whether a node that says so has notes of its own, each of another kind; how many, or -1.
+fn notes_of(d: Doc, n: int) -> int {
+    if d.note_tree == NOTHING then return -1
+    var count: int = 0
+    var i = first_note(d, n)
+    while i >= 0 {
+        if place.number(d.notes[i].node) != n || place.number(d.notes[i].what) == 0 || count == d.noted then return -1
+        count += 1
+        i = place.number(d.notes[i].next) - 1
+    }
+    count
+}
+
+/// Whether the tree leads to all notes in use, each once, and to nothing else.
 fn notes_hold(d: Doc) -> bool {
-    var used = 0
+    var used: int = 0
     for note in d.notes {
         if place.number(note.what) != 0 { used += 1 }
     }
-    var full = 0
-    var deleted = 0
-    var found = 0
-    for at in 0..d.note_at.len {
-        if place.number(d.note_at[at]) == place.IMPOSSIBLE {
-            deleted += 1
-            continue
-        }
-        var i = place.number(d.note_at[at]) - 1
-        if i < 0 then continue
-        full += 1
-        let n = place.number(d.notes[i].node)
-        if slot_with(d, n) != at then return false
-        while i >= 0 {
-            if place.number(d.notes[i].node) != n || place.number(d.notes[i].what) == 0 || found == used then return false
-            found += 1
-            i = place.number(d.notes[i].next) - 1
-        }
+    var nodes: int = 0
+    var found: int = 0
+    for n in 0..d.up.len {
+        if d.bits[n] as int & HAS_NOTE == 0 then continue
+        let count = notes_of(d, n)
+        if count < 1 then return false
+        nodes += 1
+        found += count
     }
+    let forks = if nodes == 0 then 0 else nodes - 1
     found == used &&
         used == d.noted &&
-        full == d.full &&
-        deleted == d.deleted &&
-        2 * (full + deleted) <= d.note_at.len
+        forks_in_use(d.note_finds) == forks &&
+        (nodes == 0) == (d.note_tree == NOTHING)
 }

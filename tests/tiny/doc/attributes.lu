@@ -1,19 +1,109 @@
-//! The attributes of elements. Nothing of it works yet.
+//! The attributes of elements. Those of one element stand together in one table, in the order in which they came, and the last one has a mark in its name. An
+//! element that gets one more, with others behind its own, moves to the end of the table with all of them, and has as much room again there.
+
+use thicket.tests.tiny.place
+
+// From so many attributes on the builder finds them, and below it a look at each does.
+const MANY: int = 16
 
 /// Its first attribute, or -1.
-pub fn first_attribute(d: Doc, n: int) -> int { -7 }
+pub fn first_attribute(d: Doc, n: int) -> int {
+    if d.bits[n] as int & HAS_ATTRIBUTES == 0 then -1 else place.number(d.two[n])
+}
 
 /// The one after an attribute, or -1 after the last.
-pub fn next_attribute(d: Doc, a: int) -> int { -1 }
+pub fn next_attribute(d: Doc, a: int) -> int {
+    if place.number(d.attributes[a].name) >= place.LAST then -1 else a + 1
+}
 
 /// The name of an attribute.
-pub fn attribute_name(d: Doc, a: int) -> int { -7 }
+pub fn attribute_name(d: Doc, a: int) -> int {
+    let name = place.number(d.attributes[a].name)
+    if name >= place.LAST then name - place.LAST else name
+}
 
 /// The number of its value.
-pub fn attribute_value(d: Doc, a: int) -> int { -7 }
+pub fn attribute_value(d: Doc, a: int) -> int { place.number(d.attributes[a].value) }
 
 /// The value of a node under a name, or -1.
-pub fn attribute(d: Doc, n: int, name: int) -> int { -7 }
+pub fn attribute(d: Doc, n: int, name: int) -> int {
+    var a = first_attribute(d, n)
+    while a >= 0 {
+        if attribute_name(d, a) == name then return attribute_value(d, a)
+        a = next_attribute(d, a)
+    }
+    -1
+}
+
+/// How many an element has.
+fn length_of(d: Doc, n: int) -> int {
+    var count: int = 0
+    var a = first_attribute(d, n)
+    while a >= 0 {
+        count += 1
+        a = next_attribute(d, a)
+    }
+    count
+}
+
+fn is_element(d: Doc, n: int) -> bool { is_node(d, n) && kind(d, n) == ELEMENT }
+
+/// Where an element has an attribute of a name; if it has none -1, less the count of those that it has.
+fn seek(d: Doc, mut b: Builder, n: int, name: int) -> int {
+    var count: int = 0
+    var a = first_attribute(d, n)
+    while a >= 0 {
+        // step
+        if attribute_name(d, a) == name {
+            return a
+        }
+        count += 1
+        if count == MANY then return seek_large(d, mut b, n, name)
+        a = next_attribute(d, a)
+    }
+    -1 - count
+}
+
+/// Gives an element that has `count` attributes one more.
+fn give(mut d: Doc, mut b: Builder, n: int, count: int, name: int, v: int) {
+    let last = Attribute { name: place.of(name + place.LAST), value: place.of(v) }
+    let first = place.number(d.two[n])
+    let end = d.attributes.len
+    if count == 0 {
+        d.two[n] = place.of(end)
+        d.bits[n] = (d.bits[n] as int | HAS_ATTRIBUTES) as u16
+        (mut d.attributes).push(last)
+    } else {
+        let before = attribute_name(d, first + count - 1)
+        let i = if first + count == end then -1 else note_of(d, n, ATTRIBUTE_ROOM)
+        d.attributes[first + count - 1].name = place.of(before)
+        if first + count == end {
+            (mut d.attributes).push(last)
+        } else if i >= 0 && note_field(d, i, 0) > count {
+            d.attributes[first + count] = last
+        } else {
+            for a in first..first + count {
+                // step moved
+                let moved = copy d.attributes[a]
+                (mut d.attributes).push(moved)
+            }
+            (mut d.attributes).push(last)
+            for _ in 0..count + 1 { (mut d.attributes).push(empty()) }
+            d.two[n] = place.of(end)
+            if i >= 0 {
+                d.notes[i].a = place.of(2 * count + 2)
+            } else {
+                note_add(mut d, n, ATTRIBUTE_ROOM, 2 * count + 2, 0, 0, 0)
+            }
+        }
+    }
+    d.changes += 1
+    // It was asked for just now, so the builder knows all others.
+    if count >= MANY { take_attribute(d, mut b, name, count) }
+}
+
+/// What lies where an attribute may come later, or was.
+fn empty() -> Attribute { Attribute { name: place.of(place.IMPOSSIBLE), value: place.of(0) } }
 
 /// Gives an element an attribute. If it has one of that name it keeps its value, and the answer is false.
 pub fn attribute_add(
@@ -25,16 +115,25 @@ pub fn attribute_add(
     from: int,
     to: int,
 ) -> bool {
-    d.mode = -7
-    b.known = -7
-    false
+    assert(is_element(d, n), "attribute_add: the node is no element")
+    assert(is_name(d, name), "attribute_add: there is no such name")
+    assert(is_part(src, from, to), "attribute_add: these places are not in the source")
+    let found = seek(d, mut b, n, name)
+    if found >= 0 then return false
+    let v = value_of(mut d, mut b, src, from, to)
+    give(mut d, mut b, n, -1 - found, name, v)
+    true
 }
 
-/// The same with the value of a number.
+/// The same with the value of a number, of which it looks at no byte.
 pub(pkg) fn attribute_put(mut d: Doc, mut b: Builder, n: int, name: int, v: int) -> bool {
-    d.mode = -7
-    b.known = -7
-    false
+    assert(is_element(d, n), "attribute_put: the node is no element")
+    assert(is_name(d, name), "attribute_put: there is no such name")
+    assert(v >= 0 && v < d.values.len, "attribute_put: there is no such value")
+    let found = seek(d, mut b, n, name)
+    if found >= 0 then return false
+    give(mut d, mut b, n, -1 - found, name, v)
+    true
 }
 
 /// Gives an element an attribute, or the one of that name another value.
@@ -47,12 +146,39 @@ pub fn attribute_set(
     from: int,
     to: int,
 ) {
-    d.mode = -7
-    b.known = -7
+    assert(is_element(d, n), "attribute_set: the node is no element")
+    assert(is_name(d, name), "attribute_set: there is no such name")
+    assert(is_part(src, from, to), "attribute_set: these places are not in the source")
+    let found = seek(d, mut b, n, name)
+    let v = value_of(mut d, mut b, src, from, to)
+    if found < 0 {
+        give(mut d, mut b, n, -1 - found, name, v)
+    } else if attribute_value(d, found) != v {
+        d.attributes[found].value = place.of(v)
+        d.changes += 1
+    }
 }
 
 /// Takes an attribute away; false if there is none of that name.
 pub fn attribute_drop(mut d: Doc, n: int, name: int) -> bool {
-    d.mode = -7
-    false
+    assert(is_element(d, n), "attribute_drop: the node is no element")
+    assert(is_name(d, name), "attribute_drop: there is no such name")
+    let first = first_attribute(d, n)
+    let count = length_of(d, n)
+    var k: int = 0
+    while k < count && attribute_name(d, first + k) != name { k += 1 }
+    if k == count then return false
+    let last = first + count - 1
+    for a in first + k..last { d.attributes[a] = copy d.attributes[a + 1] }
+    d.attributes[last] = empty()
+    if count == 1 {
+        d.two[n] = place.of(0)
+        d.bits[n] = (d.bits[n] as int - HAS_ATTRIBUTES) as u16
+        let _ = note_drop(mut d, n, ATTRIBUTE_ROOM)
+    } else if k == count - 1 {
+        d.attributes[last - 1].name = place.of(attribute_name(d, last - 1) + place.LAST)
+    }
+    d.dropped += 1
+    d.changes += 1
+    true
 }
