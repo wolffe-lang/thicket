@@ -3,7 +3,7 @@
 //!     main FILE
 //!
 //! A line of the file is a call and its arguments. Each is made from inside of a region of its own, which ends before the next begins; `new` ends the document
-//! and begins another. `builder` takes a new builder in the place of the one that is used, and `other` the other one of two. A text stands behind a colon to the end of its line. Of a document type's two identifiers `-` is an absent one, and `=` begins
+//! and begins another. `with` and four numbers does the same, with that guess. `builder` takes a new builder in the place of the one that is used, and `other` the other one of two. A text stands behind a colon to the end of its line. Of a document type's two identifiers `-` is an absent one, and `=` begins
 //! one that is there. A call that answers nothing says nothing, but for `each`, after which every changing call says the change count and what `check` finds.
 
 use thicket.names
@@ -170,6 +170,11 @@ fn call(mut d: document.Doc, mut to: document.Builder, line: str) -> bool {
             let dropped = document.attribute_drop(mut d, a, b)
             print("{dropped}")
         },
+        "text_more" => {
+            let src = said(line)
+            document.text_more(mut d, a, src, 0, src.len)
+        },
+        "split" => made(document.split(mut d, a, b)),
         "lack" => document.lack(mut d, a, b, c),
         "find_with" => {
             let src = said(line)
@@ -229,6 +234,18 @@ fn ask(mut d: document.Doc, line: str, w: List[str], a: int, b: int) {
             let l = document.lack_at(d, a)
             print("{l.what} {shown(l.name)} {l.count} {l.node}")
         },
+        "fits" => print("{document.fits(d, a, b, number(w, 3), number(w, 4))}"),
+        "guess" => {
+            let counts = names.Counts {
+                letters: a,
+                others: b,
+                inside: number(w, 3),
+                outside: number(w, 4),
+                equals: number(w, 5),
+            }
+            let g = names.guess_of(counts)
+            print("{g.nodes} {g.attributes} {g.values} {g.bytes}")
+        },
         "check" => print(broken(d)),
         "spoil" => spoil(mut d, w[1], b, number(w, 3)),
         "dump" => {
@@ -265,12 +282,21 @@ fn main() -> int {
     var at: int = 0
     while at < lines.len {
         region page {
-            var d = document.doc(names.no_guess())
+            // `with` began this one, and says what is guessed.
+            let w = if at > 0 then lines[at - 1].words() else List[str]()
+            let guessed = w.len > 0 && w[0] == "with"
+            let guess = names.Guess {
+                nodes: number(w, 1),
+                attributes: number(w, 2),
+                values: number(w, 3),
+                bytes: number(w, 4),
+            }
+            var d = document.doc(if guessed then guess else names.no_guess())
             var to = document.builder(d)
             var second = document.builder(d)
             var by_second = false
             var each = false
-            while at < lines.len && lines[at] != "new" {
+            while at < lines.len && lines[at] != "new" && !lines[at].starts_with("with ") {
                 if lines[at] == "builder" {
                     if by_second { second = document.builder(d) } else { to = document.builder(d) }
                 } else if lines[at] == "other" {
