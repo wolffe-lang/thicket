@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Make the other forms of the doubled modules out of narrow/, their only source.
+
+    python3 -I tools/make-wide [16] [--tree DIR] [--check]
+
+Without a number it writes wide/, whose places are of 64 bits; with 16 it writes tests/tiny/, whose edge a test can reach. Two things change:
+in `use` lines `narrow.` becomes the other form's name, and in narrow/place/place.lu the lines between the marks become the other width's,
+which stand here. Everything else is the same, byte for byte. With --check nothing is written, and what is there must be what would be.
+"""
+import argparse
+import re
+import shutil
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BEGINS, ENDS = "// width begins\n", "// width ends\n"
+WIDE = '''/// A place in a table, in 64 bits. It is an `int`, so that going from one to the other needs no check.
+pub type Place = distinct int
+
+/// The largest number of a place. No node and no byte has it.
+pub const IMPOSSIBLE: int = 9_223_372_036_854_775_807
+
+/// Added to an attribute's name, it marks the last attribute of an element. There are at most so many names.
+pub const LAST: int = 4_611_686_018_427_387_904
+
+/// The place with a number. There is no other number that it could become.
+pub fn of(n: int) -> Place { n as Place }
+
+/// The number of a place.
+pub fn number(p: Place) -> int { p as int }
+'''
+TINY = '''/// A place in a table, in 16 bits: for tests, which can reach its edge.
+pub type Place = distinct u16
+
+/// The largest number of a place. No node and no byte has it.
+pub const IMPOSSIBLE: int = 65_535
+
+/// Added to an attribute's name, it marks the last attribute of an element. There are at most so many names.
+pub const LAST: int = 32_768
+
+/// The place with a number. A number that does not fit is a trap.
+pub fn of(n: int) -> Place { n as u16 as Place }
+
+/// The number of a place.
+pub fn number(p: Place) -> int { p as u16 as int }
+'''
+FORMS = {"64": ("wide", "wide.", WIDE), "16": ("tests/tiny", "tests.tiny.", TINY)}
+
+
+def other(name, text, form):
+    """One file of narrow/ in another form."""
+    _, module, width = FORMS[form]
+    text = re.sub(r"(?m)^use .*$", lambda m: re.sub(r"\bnarrow\.", module, m[0]), text)
+    if name == "place/place.lu":
+        if text.count(BEGINS) != 1 or text.count(ENDS) != 1 or text.index(BEGINS) > text.index(ENDS):
+            raise SystemExit("FAIL narrow/place/place.lu does not have its two marks once each, in order")
+        text = text[:text.index(BEGINS) + len(BEGINS)] + width + text[text.index(ENDS):]
+    return text
+
+
+def made(tree, form):
+    """Every file of another form, by its name inside of that form's directory."""
+    source = tree / "narrow"
+    files = [f for f in sorted(source.rglob("*")) if f.is_file()]
+    if source / "place/place.lu" not in files:
+        raise SystemExit(f"FAIL there is no {source}/place/place.lu")
+    return {str(f.relative_to(source)): other(str(f.relative_to(source)), f.read_text(), form) for f in files}
+
+
+def wrong(tree, form):
+    """What is not as it would be made."""
+    home = tree / FORMS[form][0]
+    want = made(tree, form)
+    there = {str(f.relative_to(home)) for f in home.rglob("*") if f.is_file()}
+    return [f"{FORMS[form][0]}/{x} is not what tools/make-wide makes of narrow/" for x in sorted(there | set(want))
+            if x not in there or x not in want or (home / x).read_text() != want[x]]
+
+
+def make(tree, form):
+    """Write another form anew."""
+    home = tree / FORMS[form][0]
+    files = made(tree, form)
+    shutil.rmtree(home, ignore_errors=True)
+    for name, text in files.items():
+        (home / name).parent.mkdir(parents=True, exist_ok=True)
+        (home / name).write_text(text)
+    return len(files)
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("width", nargs="?", choices=("16", "64"), default="64")
+    p.add_argument("--tree", type=Path, default=ROOT)
+    p.add_argument("--check", action="store_true")
+    a = p.parse_args()
+    tree = a.tree.resolve()
+    if a.check:
+        bad = wrong(tree, a.width)
+        for x in bad:
+            print("FAIL", x)
+        print("RED" if bad else "GREEN", f"{FORMS[a.width][0]}/")
+        return 1 if bad else 0
+    print(f"{FORMS[a.width][0]}/: {make(tree, a.width)} files")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

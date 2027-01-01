@@ -1,0 +1,20 @@
+//! The width of a place: a link to a node, an attribute, a value or a name, or a position in the text. No other module knows it.
+//!
+//! The lines between the two marks are this form's. `tools/make-wide` puts those of another width in their stead.
+
+// width begins
+/// A place in a table, in 64 bits. It is an `int`, so that going from one to the other needs no check.
+pub type Place = distinct int
+
+/// The largest number of a place. No node and no byte has it.
+pub const IMPOSSIBLE: int = 9_223_372_036_854_775_807
+
+/// Added to an attribute's name, it marks the last attribute of an element. There are at most so many names.
+pub const LAST: int = 4_611_686_018_427_387_904
+
+/// The place with a number. There is no other number that it could become.
+pub fn of(n: int) -> Place { n as Place }
+
+/// The number of a place.
+pub fn number(p: Place) -> int { p as int }
+// width ends
