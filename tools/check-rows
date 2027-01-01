@@ -222,36 +222,38 @@ def allowed(what):
 
 
 def flooded(home, engine, args, want):
-    """The most of its bound that a call took, and what is wrong. It is over at the first call that takes more."""
+    """The most of its bound that a call took, and what is wrong. A call over its bound fails the row; it goes on for a while then, to say how bad it gets."""
     p = subprocess.Popen([home / f"{engine}.bin", *map(str, args)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    worst, calls, steps, again, moved, bounds, rest = 0.0, 0, 0, 0, 0, 0, b""
+    worst, calls, steps, again, moved, bounds, rest, first, after = (0.0, ""), 0, 0, 0, 0, 0, b"", "", 0
     while part := p.stderr.read(1 << 20):
         lines = (rest + part).split(b"\n")
         rest = lines.pop()
-        # A call that has not ended and is over every bound already would go on for hours.
-        endless = len(rest) > 1000000 and rest.count(b"x") > 1000000
         for line in lines:
             m = re.fullmatch(rb"([xgm]*)([a-zA-Z]\d*)", line)
             if not m:
                 p.kill()
                 p.wait()
                 return "", f"the program said {line[-200:]!r}"
-            used, bound = m[1].count(b"x"), allowed(m[2].decode())
-            calls, steps, again, moved, bounds, worst = calls + 1, steps + used, again + m[1].count(b"g"), moved + m[1].count(b"m"), bounds + bound, max(worst, used / bound)
-            if used > bound:
-                break
-        if worst > 1 or endless:
+            what, used = m[2].decode(), m[1].count(b"x")
+            bound = allowed(what)
+            calls, steps, again, moved, bounds = calls + 1, steps + used, again + m[1].count(b"g"), moved + m[1].count(b"m"), bounds + bound
+            worst = max(worst, (used / bound, f"call {calls}, {what}, took {used} steps and may take {bound}"))
+            first = first or (worst[1] if used > bound else "")
+        after += len(part) if first or len(rest) > 1 << 20 else 0
+        if after > 200 << 20:
             p.kill()
             p.wait()
-            return "", f"call {calls + endless} took {'over 1000000' if endless else used} steps and may take {'fewer' if endless else bound}"
+            return "", f"{first or f'call {calls + 1} did not end'}; the worst of {calls}: {worst[1]}"
     said = p.stdout.read().decode(errors="replace").strip()
     if p.wait() != 0 or said != want:
         return "", f"want {want!r}, got {said[-200:]!r} {rest[-300:]!r}, exit {p.returncode}"
+    if first:
+        return "", f"{first}; the worst of {calls}: {worst[1]}"
     if steps < calls:
         return "", f"{steps} steps are counted in {calls} calls, so this counts nothing"
     if again > 3 * bounds or moved > 3 * calls:
         return "", f"growing took {again} steps and may take {3 * bounds}; {moved} attributes moved for {calls} calls"
-    return f"{steps / calls:.1f} steps a call, at most {worst:.2f} of the bound; growing {again / bounds:.2f} of all bounds", ""
+    return f"{steps / calls:.1f} steps a call, at most {worst[0]:.2f} of the bound; growing {again / bounds:.2f} of all bounds", ""
 
 
 def floods(tree, engines, only, bad):
