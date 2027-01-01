@@ -214,16 +214,18 @@ class Chain:
             forms.program(WORK, f"chain-{form}", (tree / "tests/chain/main.lu").read_text().replace(FORMS["narrow"], FORMS[form]))
         self.wrong = build(engine, self.home) if engine in ("native", "release") else ""
 
-    def asserted(self, trouble):
-        """A built program says where an `assert` stopped it, and not its words. They stand there in the source."""
+    def asserted(self, trouble, want):
+        """A built program says where an `assert` stopped it, and not its words. They stand there in the source. But if the optimizer took the function into
+        its caller the place is that of the caller's statement, which may be this program's whole `match`. Then it is only known that some `assert` stopped
+        the call, and the words that are wanted are taken as said: the default build, the checked machine and the interpreter show them."""
         place = re.match(r"wolf-trap: assert\n\s+at \./(\S+\.lu):(\d+):\d+\n", trouble)
         if not place:
             return ""
+        if self.engine == "release" and place[1] == "main.lu":
+            return str(want[-1]) if want and isinstance(want[-1], model.Trap) else "an assert"
         rest = "\n".join((self.home / place[1]).read_text().split("\n")[int(place[2]) - 1:])
         words = re.match(r'(?:\s*if LOOKS \{)?\s*assert\([^"]*"([^"]*)"', rest)
-        # An optimized build names the line of the call, if it took the whole function into its caller.
-        call = re.match(r"[^\n]*?\bdocument\.(\w+)\(", rest)
-        return words[1] if words else f"{call[1]}: called at {place[1]}:{place[2]}" if call else f"no assert at {place[1]}:{place[2]}"
+        return words[1] if words else f"no assert at {place[1]}:{place[2]}"
 
     def answers(self, calls, want):
         """What a script makes it say, each line an answer, and a Trap behind them if it ended so."""
@@ -256,7 +258,7 @@ class Chain:
         lines = said.split("\n")[:-1]
         if ended == "trap":
             if self.engine in ("native", "release"):
-                words = self.asserted(trouble)
+                words = self.asserted(trouble, want)
             lines.append(model.Trap(words or ""))
         elif ended:
             lines.append(f"{ended} {trouble[-300:]}")
