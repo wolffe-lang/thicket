@@ -1,0 +1,33 @@
+//! Rare facts about nodes, and the table of slots that finds them. Nothing of it works yet.
+
+// What a note says: how much room a text has where it lies.
+const TEXT_ROOM: int = 1
+
+// How much room an element's attributes have.
+const ATTRIBUTE_ROOM: int = 2
+
+// The content of a template.
+const CONTENT: int = 3
+
+// The identifiers of a document type.
+const IDENTIFIERS: int = 4
+
+// The target of an instruction.
+const TARGET: int = 5
+
+/// Adds a note to a node that has none of that kind.
+pub(pkg) fn note_add(mut d: Doc, n: int, what: int, a: int, b: int, c: int, e: int) {
+    d.mode = -7
+}
+
+/// The number of a node's note of a kind, or -1.
+pub(pkg) fn note_of(d: Doc, n: int, what: int) -> int { -7 }
+
+/// One of the four numbers of a note.
+pub(pkg) fn note_field(d: Doc, i: int, field: int) -> int { -7 }
+
+/// Drops a node's note of a kind; false if there is none.
+pub(pkg) fn note_drop(mut d: Doc, n: int, what: int) -> bool {
+    d.mode = -7
+    false
+}

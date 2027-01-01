@@ -1,0 +1,87 @@
+//! The document: a tree of elements and texts in flat lists of numbers. It knows nothing of HTML's rules, of styles, or of boxes.
+//!
+//! A node is a number from 0, and node 0 is the document. As a link 0 means none. Everything lies in the region in which `doc` was called, and ends with
+//! it. After `doc` the lists are only pushed to, reserved, reset, or stored into by index, since a parser works from inside of a shorter region.
+
+use thicket.names
+use thicket.wide.place
+
+/// The kinds of a node.
+pub const DOCUMENT: int = 0
+
+/// An element.
+pub const ELEMENT: int = 1
+
+/// A run of text.
+pub const TEXT: int = 2
+
+/// A comment.
+pub const COMMENT: int = 3
+
+/// A document type.
+pub const DOCTYPE: int = 4
+
+/// A processing instruction.
+pub const INSTRUCTION: int = 5
+
+/// The content of a template, or a place to build in. It is nobody's child.
+pub const FRAGMENT: int = 6
+
+/// A node that was given back.
+pub const GONE: int = 7
+
+/// The modes of a document, which decide whether classes and identifiers match without regard to case.
+pub const NO_QUIRKS: int = 0
+
+/// As the HTML standard's limited quirks.
+pub const LIMITED: int = 1
+
+/// As its quirks.
+pub const QUIRKS: int = 2
+
+// A rare fact about a node.
+struct Note {
+    node: place.Place,
+    what: place.Place,
+    a: place.Place,
+    b: place.Place,
+    c: place.Place,
+    d: place.Place,
+    next: place.Place,
+}
+
+/// A document.
+pub struct Doc {
+    pub(pkg) up: List[place.Place],
+    pub(pkg) first: List[place.Place],
+    pub(pkg) next: List[place.Place],
+    pub(pkg) prev: List[place.Place],
+    pub(pkg) one: List[place.Place],
+    pub(pkg) two: List[place.Place],
+    pub(pkg) bits: List[u16],
+    pub(pkg) text: List[byte],
+    pub(pkg) notes: List[Note],
+    pub(pkg) note_at: List[place.Place],
+    pub(pkg) mode: int,
+    pub(pkg) changes: int,
+    pub(pkg) noted: int,
+}
+
+/// An empty document, in the region that is current, with room as guessed.
+pub fn doc(guess: names.Guess) -> Doc {
+    Doc {
+        up: List[place.Place](),
+        first: List[place.Place](),
+        next: List[place.Place](),
+        prev: List[place.Place](),
+        one: List[place.Place](),
+        two: List[place.Place](),
+        bits: List[u16](),
+        text: List[byte](),
+        notes: List[Note](),
+        note_at: List[place.Place](),
+        mode: guess.nodes * 0 - 7,
+        changes: -7,
+        noted: -7,
+    }
+}

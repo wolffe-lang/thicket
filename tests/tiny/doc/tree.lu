@@ -1,0 +1,165 @@
+//! Nodes and their links: making, hanging, reading, and the walk in document order. Nothing of it works yet: each call answers -7 or does nothing.
+
+use thicket.names
+
+/// Its mode.
+pub fn mode(d: Doc) -> int { -7 }
+
+/// How often it was changed.
+pub fn changes(d: Doc) -> int { -7 }
+
+/// The bytes in use in its tables.
+pub fn size(d: Doc) -> int { -7 }
+
+/// How many nodes were ever made, node 0 included.
+pub fn count(d: Doc) -> int { -7 }
+
+/// The kind of a node.
+pub fn kind(d: Doc, n: int) -> int { -7 }
+
+/// Its parent, or 0.
+pub fn up(d: Doc, n: int) -> int { -7 }
+
+/// Its first child, or 0.
+pub fn first(d: Doc, n: int) -> int { -7 }
+
+/// Its last child, or 0.
+pub fn last(d: Doc, n: int) -> int { -7 }
+
+/// Its next sibling, or 0.
+pub fn next(d: Doc, n: int) -> int { -7 }
+
+/// The sibling before it; 0 for a first child.
+pub fn prev(d: Doc, n: int) -> int { -7 }
+
+/// The next node in document order inside of `top`, or 0 at the end.
+pub fn following(d: Doc, n: int, top: int) -> int { -7 }
+
+/// The same, without going into `n`.
+pub fn past(d: Doc, n: int, top: int) -> int { -7 }
+
+/// The name of an element or a document type, the target of an instruction, and -1 for a node that has none.
+pub fn name(d: Doc, n: int) -> int { -7 }
+
+/// Where the text of a text, a comment or an instruction begins.
+pub fn text_from(d: Doc, n: int) -> int { -7 }
+
+/// Where it ends.
+pub fn text_to(d: Doc, n: int) -> int { -7 }
+
+/// The fragment of a template, or 0.
+pub fn content(d: Doc, n: int) -> int { -7 }
+
+/// The template of a fragment, or 0.
+pub fn host(d: Doc, f: int) -> int { -7 }
+
+/// Whether a node is in no tree.
+pub fn is_loose(d: Doc, n: int) -> bool { false }
+
+/// The name of a node that is an element, without a look at its kind.
+pub(pkg) fn element_name(d: Doc, n: int) -> int { -7 }
+
+/// One byte of its text.
+pub fn byte_at(d: Doc, at: int) -> byte { 63 as byte }
+
+/// The public identifier of a document type, from -1 to -1 if it is absent.
+pub fn public_id(d: Doc, n: int) -> names.Span {
+    names.Span { fixed: false, from: -7, to: -7 }
+}
+
+/// Its system identifier, likewise.
+pub fn system_id(d: Doc, n: int) -> names.Span {
+    names.Span { fixed: false, from: -7, to: -7 }
+}
+
+/// Where the name with a number stands: in the fixed list, or in the document's text.
+pub fn name_text(d: Doc, name: int) -> names.Span {
+    names.Span { fixed: false, from: -7, to: -7 }
+}
+
+/// A new element, in no tree yet.
+pub fn element(mut d: Doc, name: int) -> int {
+    d.mode = -7
+    -7
+}
+
+/// A new text of a part of `src`, in no tree yet.
+pub fn text(mut d: Doc, src: List[byte], from: int, to: int) -> int {
+    d.mode = -7
+    -7
+}
+
+/// A new comment.
+pub fn comment(mut d: Doc, src: List[byte], from: int, to: int) -> int {
+    d.mode = -7
+    -7
+}
+
+/// A new processing instruction with its target.
+pub fn instruction(mut d: Doc, name: int, src: List[byte], from: int, to: int) -> int {
+    d.mode = -7
+    -7
+}
+
+/// A new document type. An identifier that is absent has -1 for both of its places.
+pub fn doctype(
+    mut d: Doc,
+    name: int,
+    src: List[byte],
+    public_from: int,
+    public_to: int,
+    system_from: int,
+    system_to: int,
+) -> int {
+    d.mode = -7
+    -7
+}
+
+/// A new fragment.
+pub fn fragment(mut d: Doc) -> int {
+    d.mode = -7
+    -7
+}
+
+/// Sets the mode.
+pub fn set_mode(mut d: Doc, m: int) {
+    d.mode = -7
+}
+
+/// Gives a template its content.
+pub fn set_content(mut d: Doc, n: int, f: int) {
+    d.mode = -7
+}
+
+/// Hangs a loose node behind the last child of `top`.
+pub fn append(mut d: Doc, top: int, n: int) {
+    d.mode = -7
+}
+
+/// Hangs it before a child of `top`.
+pub fn insert(mut d: Doc, top: int, n: int, before: int) {
+    d.mode = -7
+}
+
+/// Takes a node with all below it out of the tree. It is loose from now on.
+pub fn take_out(mut d: Doc, n: int) {
+    d.mode = -7
+}
+
+/// Moves all children of one node, in order, behind those of another.
+pub fn move_children(mut d: Doc, from: int, to: int) {
+    d.mode = -7
+}
+
+/// As `append`, if `before` is 0, or `insert`, without the look for a circle: for a caller that knows that there is none.
+pub(pkg) fn hang(mut d: Doc, top: int, n: int, before: int) {
+    d.mode = -7
+}
+
+/// The numbers of the rules that are broken: none in a document that is sound.
+pub fn check(d: Doc) -> List[int] { [0] }
+
+/// Writes the tree of `top` in the form of the public tree tests: the children of a document or a fragment, or the node itself and all below it.
+pub fn dump(d: Doc, top: int, mut out: List[byte]) {
+    for b in "not yet\n".bytes() { (mut out).push(b) }
+}
