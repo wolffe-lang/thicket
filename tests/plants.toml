@@ -174,3 +174,144 @@ linux = true
 file = "tests/regions/reserve/main.lu"
 edits = [["if args[2] == \"none\" then 0 else nodes", "if args[2] == \"none\" then nodes else nodes"]]
 red = ["region.reserve.narrow", "region.reserve.wide"]
+
+[[plant]]
+name = "append does not make the new child the last one"
+gate = "rows"
+file = "narrow/doc/tree.lu"
+edits = [["    d.prev[right] = here\n", "    if before != 0 { d.prev[right] = here }\n"]]
+caught-by = ["tree.append", "random.chains"]
+
+[[plant]]
+name = "a node before the first child leaves the old one first"
+gate = "rows"
+file = "narrow/doc/tree.lu"
+edits = [["    if before == head { d.first[top] = here } else { d.next[place.number(left)] = here }\n", "    if before != head { d.next[place.number(left)] = here }\n"]]
+caught-by = ["tree.insert-first", "random.chains"]
+
+[[plant]]
+name = "a last child that is taken out stays the last one"
+gate = "rows"
+file = "narrow/doc/tree.lu"
+edits = [["    } else if n != head {\n        d.prev[head] = left\n    }\n", "    }\n"]]
+caught-by = ["tree.take-out", "random.chains"]
+
+[[plant]]
+name = "the walk goes on above its top"
+gate = "rows"
+file = "narrow/doc/tree.lu"
+edits = [["    while x != top {\n", "    while x != 0 || top < 0 {\n"]]
+caught-by = ["walk.inside-top"]
+
+[[plant]]
+name = "moved children keep their old parent"
+gate = "rows"
+file = "narrow/doc/tree.lu"
+edits = [["        d.up[x] = place.of(to)\n", "        d.up[x] = place.of(from)\n"]]
+caught-by = ["tree.move-children", "random.chains"]
+
+[[plant]]
+name = "the way up ends at a fragment"
+gate = "rows"
+file = "narrow/doc/tree.lu"
+edits = [["            x = host(d, x)\n            if x == 0 then return false\n", "            return false\n"]]
+caught-by = ["tree.template-in-itself"]
+
+[[plant]]
+name = "what is loose is taken for a child of the document"
+gate = "rows"
+file = "narrow/doc/tree.lu"
+edits = [["            if x == 0 || is_loose(d, x) then return false\n            x = up(d, x)\n", "            x = up(d, x)\n            if x == 0 then return n == 0\n"]]
+caught-by = ["tree.move-from-the-document-to-a-loose-node", "random.chains"]
+
+[[plant]]
+name = "a deleted slot ends the search"
+gate = "rows"
+file = "narrow/doc/notes.lu"
+edits = [["        if place.number(found) == 0 then return -1\n", "        if place.number(found) == 0 || place.number(found) == place.IMPOSSIBLE then return -1\n"]]
+caught-by = ["note.past-a-deleted-slot", "note.come-and-go"]
+
+[[plant]]
+name = "deleted slots do not count as full"
+gate = "rows"
+file = "narrow/doc/notes.lu"
+edits = [["    if 2 * (d.full + d.deleted + 1) <= slots then return\n", "    if 2 * (d.full + 1) <= slots then return\n"]]
+caught-by = ["note.come-and-go"]
+
+[[plant]]
+name = "an absent identifier is answered as an empty one"
+gate = "rows"
+file = "narrow/doc/tree.lu"
+edits = [["    if from == place.IMPOSSIBLE then return absent\n", "    if from == place.IMPOSSIBLE then return names.Span { fixed: false, from: 0, to: 0 }\n"]]
+caught-by = ["tree.doctype-absent-or-empty"]
+
+[[plant]]
+name = "the dump goes on with the siblings of its top"
+gate = "rows"
+file = "narrow/doc/dump.lu"
+edits = [["            if n == top then return\n            if next(d, n) != 0 {\n", "            if up(d, n) == up(d, top) && next(d, n) == 0 then return\n            if next(d, n) != 0 {\n"]]
+caught-by = ["tree.dump-of"]
+
+[[plant]]
+name = "the dump leaves out its last line feed"
+gate = "rows"
+file = "narrow/doc/dump.lu"
+edits = [["            if n == top then return\n            if next(d, n) != 0 {\n", "            if n == top {\n                let _ = (mut out).pop()\n                return\n            }\n            if next(d, n) != 0 {\n"]]
+caught-by = ["tree.dump-of"]
+
+[[plant]]
+name = "a name is read whatever the kind"
+gate = "rows"
+file = "narrow/doc/tree.lu"
+edits = [["    if k == ELEMENT || k == DOCTYPE then return place.number(d.one[n])\n", "    if k != INSTRUCTION then return place.number(d.one[n])\n"]]
+caught-by = ["tree.name-of-each-kind"]
+
+[[plant]]
+name = "text_from answers for an element"
+gate = "rows"
+file = "narrow/doc/tree.lu"
+edits = [["    assert(has_text(d, n), \"text_from: the node has no text\")\n", ""]]
+caught-by = ["trap.reading.text-from"]
+
+[[plant]]
+name = "a loose node can be taken out"
+gate = "rows"
+file = "narrow/doc/tree.lu"
+edits = [["n != 0 && !is_loose(d, n), \"take_out", "n != 0, \"take_out"]]
+caught-by = ["trap.take-out-loose"]
+
+[[plant]]
+name = "only for a node with children is there a look for a circle"
+gate = "rows"
+file = "narrow/doc/tree.lu"
+edits = [["(first(d, n) != 0 || content(d, n) != 0) && is_above(d, n, top)", "first(d, n) != 0 && is_above(d, n, top)"]]
+caught-by = ["tree.template-in-itself"]
+
+[[plant]]
+name = "set_content does not look for a circle"
+gate = "rows"
+file = "narrow/doc/tree.lu"
+edits = [["    assert(\n        first(d, f) == 0 || !is_above(d, f, n),\n        \"set_content: the template would stand below itself\",\n    )\n", ""]]
+caught-by = ["tree.template-in-itself.set-content"]
+
+[[plant]]
+name = "children can be moved to their own parent"
+gate = "rows"
+file = "narrow/doc/tree.lu"
+edits = [["    assert(from != to, \"move_children: both are the same node\")\n", ""]]
+caught-by = ["trap.move-to-itself"]
+
+[[plant]]
+name = "append takes a fragment, since it is loose"
+gate = "rows"
+file = "narrow/doc/tree.lu"
+edits = [["        is_loose(d, n) && kind(d, n) != FRAGMENT,\n        \"append", "        is_loose(d, n),\n        \"append"]]
+caught-by = ["trap.append-fragment"]
+
+[[plant]]
+name = "the list of names passes over an entry whose tag has an identifier"
+gate = "rows"
+page = true
+file = "tools/make-names"
+edits = [["re.split(r\"<dt\\b[^>]*>\", elements)", "re.split(r\"<dt>\", elements)"]]
+caught-by = ["name.of-the-rules"]
