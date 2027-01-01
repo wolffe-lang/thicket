@@ -536,11 +536,18 @@ def chains(seed, count, names, longest=60):
             script.append(line)
             for _ in run_one(d, line):
                 pass
-        for _ in range(r.randint(1, longest)):
+        # Every tenth chain or so is about the attributes of few elements, which get many of them.
+        many = r.random() < 0.1
+        if many:
+            do(f"element {pick[0]}")
+            do(f"element {pick[1]}")
+            for i in range(24):
+                do(f"name_of 0 :n{i}")
+        for _ in range(r.randint(60, 160) if many else r.randint(1, longest)):
             loose = [x for x in d.nodes if x.loose and x.kind != FRAGMENT]
             inside = [x for x in d.nodes if not x.loose and x.kind != DOCUMENT]
             tops = [x for x in d.nodes if x.kind in (DOCUMENT, ELEMENT, FRAGMENT)]
-            what = r.random()
+            what = r.choice((0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, r.random())) if many else r.random()
             if what < 0.30:
                 do(r.choice([f"element {r.choice(pick)}"] * 5 + [f"text :{r.choice(words)}"] * 3 + [f"comment :{r.choice(words)}", "fragment", f"instruction {names.by_constant['XML_STYLESHEET']} :{r.choice(words)}",
                              f"doctype {r.choice([names.by_constant['DOCTYPE_HTML'], names.by_constant['EMPTY']])} {r.choice(['-', '=', '=p'])} {r.choice(['-', '=', '=s'])}"]))
@@ -612,7 +619,7 @@ def attributed(r, d, names):
     x, name = elements[0] if r.random() < 0.6 else r.choice(elements), r.choice(known)
     if what < 0.78:
         return f"put {x.n} {name} {r.randrange(len(d.values))}" if d.values and r.random() < 0.5 else f"add {x.n} {name} :{r.choice(words)}"
-    if what < 0.90 or not x.given:
+    if what < 0.95 or not x.given:
         return f"set {x.n} {name} :{r.choice(words)}"
     return f"drop {x.n} {d.shown(r.choice(x.given)[0])}"
 
