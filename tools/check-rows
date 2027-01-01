@@ -88,6 +88,8 @@ def marked(nodes):
 
 def large(what, n, other):
     """What tests/regions/large must say, worked out from its description."""
+    if what == "hold":
+        return "within\n"
     if what == "deep":
         return f"{marked(range(n + 1))} {n} sound\n{marked(range(2 * n, n, -1))} sound\n"
     if what == "wide":
@@ -212,6 +214,15 @@ class Chain:
             forms.program(WORK, f"chain-{form}", (tree / "tests/chain/main.lu").read_text().replace(FORMS["narrow"], FORMS[form]))
         self.wrong = build(engine, self.home) if engine in ("native", "release") else ""
 
+    def asserted(self, trouble):
+        """A built program says where an `assert` stopped it, and not its words. They stand there in the source."""
+        place = re.match(r"wolf-trap: assert\n\s+at \./(\S+\.lu):(\d+):\d+\n", trouble)
+        if not place:
+            return ""
+        rest = "\n".join((self.home / place[1]).read_text().split("\n")[int(place[2]) - 1:])
+        words = re.match(r'(?:\s*if LOOKS \{)?\s*assert\([^"]*"([^"]*)"', rest)
+        return words[1] if words else f"no assert at {place[1]}:{place[2]}"
+
     def answers(self, calls, want):
         """What a script makes it say, each line an answer, and a Trap behind them if it ended so."""
         (self.home / "script").write_text("\n".join(calls) + "\n")
@@ -242,8 +253,8 @@ class Chain:
             said = whole if record.get("stdout_sha256") == hashlib.sha256(whole.encode()).hexdigest() else record.get("stdout_inline") or ""
         lines = said.split("\n")[:-1]
         if ended == "trap":
-            if words is None and (found := re.search(r"\b([a-z_]+: [^\n]*)", trouble.replace("wolf-trap: ", "").replace("assert: ", ""))):
-                words = found[1]
+            if self.engine in ("native", "release"):
+                words = self.asserted(trouble)
             lines.append(model.Trap(words or ""))
         elif ended:
             lines.append(f"{ended} {trouble[-300:]}")
@@ -304,7 +315,8 @@ def main():
             table[f"region.reserve.{form}"] = ("reserve", form, [], "")
             table[f"region.peak.{form}"] = ("peak", form, [], "")
         for name, size, what, n, other in (("walk.deep-1000000", 1000000, "deep", 1000000, 0), ("walk.wide-1000000", 1000000, "wide", 1000000, 0), ("note.many.rising", 100000, "many", 100000, 1),
-                                           ("note.many.falling", 100000, "many", 100000, -1), ("note.many.mixed", 100000, "many", 100000, 61803), ("note.come-and-go", 50000, "come", 1000000, 1000)):
+                                           ("note.many.falling", 100000, "many", 100000, -1), ("note.many.mixed", 100000, "many", 100000, 61803), ("note.come-and-go", 50000, "come", 1000000, 1000),
+                                           *((f"hold.{how}-{n}", n, "hold", n, k + 1) for k, how in enumerate(("guessed", "not-guessed", "notes")) for n in (1000, 200000))):
             if size < scripts.IMPOSSIBLE[form]:
                 table[f"{name}.{form}"] = ("large", form, [what, str(n), str(other)], large(what, n, other))
     listed = forms.rows(a.tree)
