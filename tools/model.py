@@ -1,6 +1,6 @@
 """The second way to answer the scripts of tests/chain: a document written in Python from its description, which shares nothing with narrow/doc.
 
-Nodes are objects with a list of children. Where the description fixes numbers, as for the table of notes, they are worked out here too. `answers` gives what a
+Nodes are objects with a list of children. Where the description fixes numbers, as for the notes that are used again, they are worked out here too. `answers` gives what a
 script must print; a misuse raises Trap with the name of the call. `chains` makes random scripts from a seed, of calls that are all allowed."""
 import random
 import re
@@ -49,61 +49,26 @@ class Node:
 
 
 class Table:
-    """The notes and their slots, by the rules that the contract gives for them."""
+    """The notes: of each node that has some, by kind; how many were ever needed at once, and how many forks the tree that finds the nodes ever needed."""
 
-    def __init__(self, impossible):
-        self.impossible = impossible
-        self.slots, self.rows, self.free, self.live = [], [], [], 0
-
-    def search(self, node):
-        """Where the chain of a node is, or -1; and where a new one would go."""
-        if not self.slots:
-            return -1, -1
-        bits = len(self.slots).bit_length() - 1
-        at, hole = (node * 11400714819323198485 & (1 << 64) - 1) >> 64 - bits, -1
-        while self.slots[at] is not None:
-            if self.slots[at] == "deleted":
-                hole = at if hole < 0 else hole
-            elif self.slots[at][0] == node:
-                return at, hole
-            at = (at + 1) % len(self.slots)
-        return -1, hole if hole >= 0 else at
+    def __init__(self):
+        self.chains, self.rows, self.live, self.forks = {}, 0, 0, 0
 
     def add(self, node, what, fields):
-        if not self.slots:
-            self.slots = [None] * 16
-        at, hole = self.search(node)
-        if at < 0:
-            full = sum(isinstance(x, tuple) for x in self.slots)
-            deleted = sum(x == "deleted" for x in self.slots)
-            if 2 * (full + deleted + 1) > len(self.slots):
-                size = len(self.slots) * (2 if 4 * full >= len(self.slots) else 1)
-                old, self.slots = self.slots, [None] * size
-                for x in old:
-                    if isinstance(x, tuple):
-                        self.slots[self.search(x[0])[1]] = x
-                at, hole = self.search(node)
-            self.slots[hole] = (node, {})
-            at = hole
-        self.slots[at][1][what] = fields
-        if self.free:
-            self.free.pop()
-        else:
-            self.rows.append(1)
+        self.chains.setdefault(node, {})[what] = fields
         self.live += 1
+        self.rows = max(self.rows, self.live)
+        self.forks = max(self.forks, len(self.chains) - 1)
 
     def find(self, node, what):
-        at, _ = self.search(node)
-        return self.slots[at][1].get(what) if at >= 0 else None
+        return self.chains.get(node, {}).get(what)
 
     def drop(self, node, what):
-        at, _ = self.search(node)
-        if at < 0 or what not in self.slots[at][1]:
+        if self.find(node, what) is None:
             return False
-        del self.slots[at][1][what]
-        if not self.slots[at][1]:
-            self.slots[at] = "deleted"
-        self.free.append(1)
+        del self.chains[node][what]
+        if not self.chains[node]:
+            del self.chains[node]
         self.live -= 1
         return True
 
@@ -112,7 +77,7 @@ class Document:
     def __init__(self, names, impossible):
         self.names, self.impossible = names, impossible
         self.nodes, self.text, self.changes, self.mode = [Node(0, DOCUMENT)], bytearray(), 0, 0
-        self.table, self.spoiled = Table(impossible), None
+        self.table, self.spoiled = Table(), None
         # Names that are not in the fixed list, each a namespace and bytes; values; cells of the table of attributes; what was lacked.
         self.others, self.values, self.cells, self.lacked = [], [], 0, {}
         self.fixed = {(NUMBERS.index(names.space[n]), x.encode()): n for n, x in enumerate(names.text)}
@@ -195,7 +160,7 @@ class Document:
             if self.table.find(x.n, ATTRIBUTE_ROOM) is None:
                 self.table.add(x.n, ATTRIBUTE_ROOM, (x.room, 0, 0, 0))
             else:
-                self.table.slots[self.table.search(x.n)[0]][1][ATTRIBUTE_ROOM] = (x.room, 0, 0, 0)
+                self.table.chains[x.n][ATTRIBUTE_ROOM] = (x.room, 0, 0, 0)
         x.given.append([name, v])
         self.changes += 1
 
@@ -517,7 +482,7 @@ def asked(d, call, v, data):
         got = d.table.find(v[0], v[1])
         yield "none" if got is None else " ".join(map(str, got))
     elif call == "notes":
-        yield f"{d.table.live} in use, {len(d.table.rows)} made, {len(d.table.slots)} slots"
+        yield f"{d.table.live} in use, {d.table.rows} made, {d.table.forks} entries"
     elif call == "check":
         yield broken(d)
     elif call == "spoil":
