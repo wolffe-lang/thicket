@@ -254,6 +254,11 @@ def flooded(home, engine, args, want, fixed=False):
             most = 0 if fixed else (16 if what == "u" else 8) * keys[0]
             if grown > most:
                 first = first or f"call {calls}, {what}, took {grown} steps to grow and may take {most}"
+        # Far more moves than there may be: the rest would take hours.
+        if moved > 3 * calls + 1000000:
+            p.kill()
+            p.wait()
+            return "", f"{moved} attributes or bytes moved for {calls} calls"
         after += len(part) if first or len(rest) > 1 << 20 else 0
         if after > 20 << 20:
             p.kill()
