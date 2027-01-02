@@ -546,3 +546,24 @@ gate = "rows"
 file = "narrow/doc/tree.lu"
 edits = [["    assert(n != place.IMPOSSIBLE, \"a document has no room for so many nodes: `fits` says so before\")\n", ""]]
 caught-by = ["grow.past-the-edge.nodes"]
+
+[[plant]]
+name = "fits counts as many values as names"
+gate = "rows"
+file = "narrow/doc/text.lu"
+edits = [["attributes > place.LAST - 1 - d.values.len", "attributes > place.LAST - d.values.len"]]
+caught-by = ["grow.fits-values"]
+
+[[plant]]
+name = "the guess of the bytes is rounded once and not at each division"
+gate = "rows"
+file = "names/names.lu"
+edits = [["(c.outside + 3 * c.inside / 8) * 33 / 32", "(8 * c.outside + 3 * c.inside) * 33 / 256"]]
+caught-by = ["grow.guess"]
+
+[[plant]]
+name = "a text that moved once moves again though nothing is behind it"
+gate = "rows"
+file = "narrow/doc/text.lu"
+edits = [["let i = if begin + size == d.text.len then -1 else note_of(d, n, TEXT_ROOM)\n    if begin + size == d.text.len {", "let i = note_of(d, n, TEXT_ROOM)\n    if i < 0 && begin + size == d.text.len {"]]
+caught-by = ["text.more-past-the-room"]
