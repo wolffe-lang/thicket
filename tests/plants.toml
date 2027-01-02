@@ -488,14 +488,14 @@ caught-by = ["text.more-many-times"]
 name = "fits does not count a move"
 gate = "rows"
 file = "narrow/doc/text.lu"
-edits = [["if others then size else -1", "if others && size < 0 then size else -1"]]
+edits = [["if rests then 0 else size", "if rests || size >= 0 then 0 else size"]]
 caught-by = ["grow.fits-with-a-move"]
 
 [[plant]]
 name = "fits does not count the move of attributes"
 gate = "rows"
 file = "narrow/doc/text.lu"
-edits = [["if moves then has else -1", "if moves && has < 0 then has else -1"]]
+edits = [["if stays then 0 else has", "if stays || has >= 0 then 0 else has"]]
 caught-by = ["grow.fits-at-the-edge"]
 
 [[plant]]
@@ -567,3 +567,31 @@ gate = "rows"
 file = "narrow/doc/text.lu"
 edits = [["let i = if begin + size == d.text.len then -1 else note_of(d, n, TEXT_ROOM)\n    if begin + size == d.text.len {", "let i = note_of(d, n, TEXT_ROOM)\n    if i < 0 && begin + size == d.text.len {"]]
 caught-by = ["text.more-past-the-room"]
+
+[[plant]]
+name = "fits counts a text at the end as if nothing could come behind it"
+gate = "rows"
+file = "narrow/doc/text.lu"
+edits = [["let rests = nodes == 0 && attributes == 0 && ", "let rests = "]]
+caught-by = ["grow.fits-another-behind.texts"]
+
+[[plant]]
+name = "fits counts attributes at the end as if nothing could come behind them"
+gate = "rows"
+file = "narrow/doc/text.lu"
+edits = [["let stays = nodes == 0 && ", "let stays = "]]
+caught-by = ["grow.fits-another-behind.attributes"]
+
+[[plant]]
+name = "fits counts one move"
+gate = "rows"
+file = "narrow/doc/text.lu"
+edits = [["more <= (room - 2 * moves) / 4", "more <= (room - 2 * moves) / 2"]]
+caught-by = ["grow.fits-in-pieces"]
+
+[[plant]]
+name = "a text that moves takes more room than it may"
+gate = "rows"
+file = "narrow/doc/text.lu"
+edits = [["for _ in 0..grown {", "for _ in 0..2 * grown {"]]
+caught-by = ["grow.fits-every-order"]

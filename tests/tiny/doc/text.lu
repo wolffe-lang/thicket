@@ -59,8 +59,9 @@ pub fn split(mut d: Doc, n: int, at: int) -> int {
     second
 }
 
-/// Whether so many more nodes, attributes and bytes can be added, whatever they are. `onto` is a node whose text or attributes will grow, or 0. Each node may
-/// get two notes, each attribute a new name and a new value, and what grows and has others behind it must move.
+/// Whether so many more nodes, attributes and bytes can be added, whatever they are and in whatever order. `onto` is a node whose text or attributes will
+/// grow, or 0. Each node may get two notes, each attribute a new name and a new value. A new node gets its text in one call, and all its attributes before any
+/// other node gets one; whoever adds to it again later asks again. So a yes is never wrong, and near the edge a no may come early: see `has_room`.
 pub fn fits(d: Doc, nodes: int, attributes: int, bytes: int, onto: int) -> bool {
     assert(is_node(d, onto), "fits: there is no such node")
     assert(
@@ -72,15 +73,17 @@ pub fn fits(d: Doc, nodes: int, attributes: int, bytes: int, onto: int) -> bool 
     let notes = most - d.notes.len - (if onto == 0 then 0 else 2)
     if notes < 0 || nodes > notes / 2 then return false
     if attributes > place.LAST - names.COUNT - d.names.len || attributes > place.LAST - 1 - d.values.len then return false
+    // What ends its table stays there if nothing else can be added to that. Otherwise something may come behind it, and then it moves.
     let has = if attributes == 0 then 0 else length_of(d, onto)
-    let moves = has > 0 && place.number(d.two[onto]) + has != d.attributes.len
-    if !has_room(most - d.attributes.len, attributes, if moves then has else -1) then return false
+    let stays = nodes == 0 && place.number(d.two[onto]) + has == d.attributes.len
+    if !has_room(most - d.attributes.len, attributes, if stays then 0 else has) then return false
     let size = if bytes > 0 && has_text(d, onto) then place.number(d.one[onto]) else 0
-    let others = bytes > 0 && has_text(d, onto) && place.number(d.two[onto]) + size != d.text.len
-    has_room(most - d.text.len, bytes, if others then size else -1)
+    let rests = nodes == 0 && attributes == 0 && place.number(d.two[onto]) + size == d.text.len
+    has_room(most - d.text.len, bytes, if rests then 0 else size)
 }
 
-/// Whether so many more go into some room; or, if `moved` is not below 0, twice as many as that and they are together.
-fn has_room(room: int, more: int, moved: int) -> bool {
-    if moved < 0 then more <= room else more <= room / 2 - moved
+/// Whether so many more go into some room, if a run that has `moves` already may get them and must move. Each time it moves it is more than twice as long as
+/// the last time, and takes twice its length: so all its moves together take at most twice what it had and four times what it gets.
+fn has_room(room: int, more: int, moves: int) -> bool {
+    if moves == 0 then more <= room else 2 * moves <= room && more <= (room - 2 * moves) / 4
 }
