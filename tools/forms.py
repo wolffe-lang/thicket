@@ -38,6 +38,8 @@ def source_of(row, tree=ROOT):
     """The program that a row runs."""
     if row == "region.two-widths":
         return tree / "tests/widths/main.lu"
+    if row.startswith("grow.fits-"):
+        return tree / "tests/regions/fits/main.lu"
     return tree / "tests/regions" / row.split(".")[1] / "main.lu"
 
 
