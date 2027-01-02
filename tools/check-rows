@@ -334,9 +334,10 @@ class Chain:
         self.wrong = build(engine, self.home) if engine in ("native", "release") else ""
 
     def parts(self, calls, names, impossible):
-        """What a long script makes it say. The checked machine ends after so many steps, so it gets a few documents at a time."""
+        """What a long script makes it say. The checked machine ends after so many steps, and the interpreter
+        takes long, so these get a few documents at a time, each with the time of a script of its own."""
         begins = [i for i, x in enumerate(calls) if x == "new"]
-        many = 10 if self.engine == "checked" else len(begins)
+        many = {"checked": 10, "lupin": 4}.get(self.engine, len(begins))
         cuts, out = [*begins[::many], len(calls)], []
         for a, b in zip(cuts, cuts[1:]):
             part = calls[a:b]
