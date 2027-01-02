@@ -449,3 +449,69 @@ lack_at 0
 [trap.lack-what-below-zero]
 lack -1 @P 0
 ! lack
+
+[trap.text-more-no-text]
+element @P
+= 1
+text_more 1 :a
+! text_more
+
+[trap.text-more-of-the-document]
+text_more 0 :a
+! text_more
+
+[trap.text-more-no-node]
+text_more 4 :a
+! text_more
+
+[trap.text-more-below-zero]
+text_more -1 :a
+! text_more
+
+[trap.split-no-text]
+element @P
+= 1
+split 1 0
+! split
+
+[trap.split-a-comment]
+comment :ab
+= 1
+split 1 1
+! split
+
+[trap.split-no-node]
+split 4 0
+! split
+
+[trap.split-before-it]
+text :a
+= 1
+text :b
+= 2
+split 2 0
+! split
+
+[trap.split-behind-it]
+text :a
+= 1
+split 1 2
+! split
+
+[trap.split-inside-of-a-letter]
+text :é
+= 1
+split 1 1
+! split
+
+[trap.fits-no-node]
+fits 0 0 0 9
+! fits
+
+[trap.fits-below-zero]
+fits -1 0 0 0
+! fits
+
+[trap.fits-bytes-below-zero]
+fits 0 0 -1 0
+! fits

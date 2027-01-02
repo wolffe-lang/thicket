@@ -640,6 +640,14 @@ drop 6 @AT_CLASS
 =   20 sound
 lack 1 @P 6
 =   20 sound
+text_more 2 :b
+=   21 sound
+text_more 2 :
+=   21 sound
+# It had others behind it, so it moved: a, c, d, data-x, v and w are 11 bytes.
+split 2 11
+= 8
+=   22 sound
 
 [tree.dump-of]
 element @P
@@ -918,3 +926,96 @@ doctype +5 - -
 dump 10
 = | <!DOCTYPE b>
 = (15 bytes)
+
+[tree.split]
+element @P
+= 1
+append 0 1
+text :abcd
+= 2
+append 1 2
+element @B
+= 3
+append 1 3
+each
+split 2 1
+= 4
+=   7 sound
+dump 0
+= | <p>
+= |   "a"
+= |   "bcd"
+= |   <b>
+= (32 bytes)
+look 4
+= 2 up 1 first 0 last 0 next 3 prev 2 name -1 "bcd"
+order 0
+= 0 1 2 4 3
+
+[tree.split-loose]
+text :abcd
+= 1
+split 1 3
+= 2
+look 1
+= 2 up 0 first 0 last 0 next 0 prev 0 name -1 loose "abc"
+look 2
+= 2 up 0 first 0 last 0 next 0 prev 0 name -1 loose "d"
+check
+= sound
+
+[tree.split-at-the-ends]
+element @P
+= 1
+text :ab
+= 2
+append 1 2
+split 2 0
+= 3
+split 3 2
+= 4
+dump 1
+= | <p>
+= |   ""
+= |   "ab"
+= |   ""
+= (29 bytes)
+text_more 2 :x
+text_more 4 :y
+text_more 3 :z
+dump 1
+= | <p>
+= |   "x"
+= |   "abz"
+= |   "y"
+= (32 bytes)
+check
+= sound
+
+# The room of a text that was moved lies behind its second part, so the first may not use it.
+[tree.split-moved-then-more]
+text :ab
+= 1
+text :x
+= 2
+text_more 1 :cd
+note 1 1
+= 8 0 0 0
+split 1 5
+= 3
+note 1 1
+= none
+note 3 1
+= none
+text_more 1 :Z
+look 1
+= 2 up 0 first 0 last 0 next 0 prev 0 name -1 loose "abZ"
+look 3
+= 2 up 0 first 0 last 0 next 0 prev 0 name -1 loose "cd"
+text_more 3 :Y
+look 1
+= 2 up 0 first 0 last 0 next 0 prev 0 name -1 loose "abZ"
+look 3
+= 2 up 0 first 0 last 0 next 0 prev 0 name -1 loose "cdY"
+check
+= sound

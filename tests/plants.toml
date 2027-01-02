@@ -306,7 +306,7 @@ caught-by = ["name.of-the-rules"]
 name = "a document makes room for eight times the nodes that were guessed"
 gate = "rows"
 file = "narrow/doc/doc.lu"
-edits = [["    (mut d.up).reserve(guess.nodes)\n", "    (mut d.up).reserve(8 * guess.nodes)\n"]]
+edits = [["    (mut d.up).reserve(cut(guess.nodes))\n", "    (mut d.up).reserve(8 * cut(guess.nodes))\n"]]
 caught-by = ["hold.guessed-1000", "hold.guessed-200000"]
 
 [[plant]]
@@ -476,3 +476,122 @@ gate = "source"
 file = "narrow/doc/attributes.lu"
 edits = [["    let found = seek(d, mut b, n, name)\n    let v = value_of(mut d, mut b, src, from, to)\n", "    let found = seek(d, mut b, n, name)\n    let v = value_of(mut d, mut b, src, from, to)\n    if find_name(d, 0, src, from, to) >= 0 { d.changes += 0 }\n"]]
 red = ["calls `find_name`, which goes through all names"]
+
+[[plant]]
+name = "a moved text gets no room behind it"
+gate = "rows"
+file = "narrow/doc/text.lu"
+edits = [["        for _ in 0..grown { (mut d.text).push(0 as byte) }\n", ""], ["d.notes[i].a = place.of(2 * grown)", "d.notes[i].a = place.of(grown)"], ["note_add(mut d, n, TEXT_ROOM, 2 * grown,", "note_add(mut d, n, TEXT_ROOM, grown,"]]
+caught-by = ["text.more-many-times"]
+
+[[plant]]
+name = "fits does not count a move"
+gate = "rows"
+file = "narrow/doc/text.lu"
+edits = [["if rests then 0 else size", "if rests || size >= 0 then 0 else size"]]
+caught-by = ["grow.fits-with-a-move"]
+
+[[plant]]
+name = "fits does not count the move of attributes"
+gate = "rows"
+file = "narrow/doc/text.lu"
+edits = [["if stays then 0 else has", "if stays || has >= 0 then 0 else has"]]
+caught-by = ["grow.fits-at-the-edge"]
+
+[[plant]]
+name = "fits does not count the notes of a node"
+gate = "rows"
+file = "narrow/doc/text.lu"
+edits = [["nodes > notes / 2", "nodes > notes"]]
+caught-by = ["grow.fits"]
+
+[[plant]]
+name = "split keeps the note of the first part's room"
+gate = "rows"
+file = "narrow/doc/text.lu"
+edits = [["    let _ = note_drop(mut d, n, TEXT_ROOM)\n", ""]]
+caught-by = ["tree.split-moved-then-more"]
+
+[[plant]]
+name = "a text is parted inside of a letter"
+gate = "rows"
+file = "narrow/doc/text.lu"
+edits = [["d.text[at] as int & 192 != 128", "d.text[at] as int >= 0"]]
+caught-by = ["trap.split-inside-of-a-letter"]
+
+[[plant]]
+name = "a guess is not cut"
+gate = "rows"
+file = "narrow/doc/doc.lu"
+edits = [["if guess > place.IMPOSSIBLE then place.IMPOSSIBLE else guess", "if guess < 0 then place.IMPOSSIBLE else guess"]]
+caught-by = ["grow.guess-cut"]
+
+[[plant]]
+name = "an empty identifier at the very edge is taken for an absent one"
+gate = "rows"
+file = "narrow/doc/tree.lu"
+edits = [["if from == to then 0 else keep(", "if from > to then 0 else keep("]]
+caught-by = ["grow.fits-at-the-edge"]
+
+[[plant]]
+name = "a place is stored through a wrapping cast"
+gate = "rows"
+file = "tools/make-wide"
+edits = [["pub fn of(n: int) -> Place { n as u16 as Place }", "pub fn of(n: int) -> Place { (n % 65536) as u16 as Place }"]]
+caught-by = ["grow.past-the-edge.bytes"]
+
+[[plant]]
+name = "one node too many gets the number that no node has"
+gate = "rows"
+file = "narrow/doc/tree.lu"
+edits = [["    assert(n != place.IMPOSSIBLE, \"a document has no room for so many nodes: `fits` says so before\")\n", ""]]
+caught-by = ["grow.past-the-edge.nodes"]
+
+[[plant]]
+name = "fits counts as many values as names"
+gate = "rows"
+file = "narrow/doc/text.lu"
+edits = [["attributes > place.LAST - 1 - d.values.len", "attributes > place.LAST - d.values.len"]]
+caught-by = ["grow.fits-values"]
+
+[[plant]]
+name = "the guess of the bytes is rounded once and not at each division"
+gate = "rows"
+file = "names/names.lu"
+edits = [["(c.outside + 3 * c.inside / 8) * 33 / 32", "(8 * c.outside + 3 * c.inside) * 33 / 256"]]
+caught-by = ["grow.guess"]
+
+[[plant]]
+name = "a text that moved once moves again though nothing is behind it"
+gate = "rows"
+file = "narrow/doc/text.lu"
+edits = [["let i = if begin + size == d.text.len then -1 else note_of(d, n, TEXT_ROOM)\n    if begin + size == d.text.len {", "let i = note_of(d, n, TEXT_ROOM)\n    if i < 0 && begin + size == d.text.len {"]]
+caught-by = ["text.more-past-the-room"]
+
+[[plant]]
+name = "fits counts a text at the end as if nothing could come behind it"
+gate = "rows"
+file = "narrow/doc/text.lu"
+edits = [["let rests = nodes == 0 && attributes == 0 && ", "let rests = "]]
+caught-by = ["grow.fits-another-behind.texts"]
+
+[[plant]]
+name = "fits counts attributes at the end as if nothing could come behind them"
+gate = "rows"
+file = "narrow/doc/text.lu"
+edits = [["let stays = nodes == 0 && ", "let stays = "]]
+caught-by = ["grow.fits-another-behind.attributes"]
+
+[[plant]]
+name = "fits counts one move"
+gate = "rows"
+file = "narrow/doc/text.lu"
+edits = [["more <= (room - 2 * moves) / 4", "more <= (room - 2 * moves) / 2"]]
+caught-by = ["grow.fits-in-pieces"]
+
+[[plant]]
+name = "a text that moves takes more room than it may"
+gate = "rows"
+file = "narrow/doc/text.lu"
+edits = [["for _ in 0..grown {", "for _ in 0..2 * grown {"]]
+caught-by = ["grow.fits-every-order"]

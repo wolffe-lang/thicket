@@ -2,6 +2,7 @@
 
 Nodes are objects with a list of children. Where the description fixes numbers, as for the notes that are used again, they are worked out here too. `answers` gives what a
 script must print; a misuse raises Trap with the name of the call. `chains` makes random scripts from a seed, of calls that are all allowed."""
+import functools
 import random
 import re
 
@@ -45,6 +46,8 @@ class Node:
         self.public = self.system = None
         # Its attributes, each a name and the number of a value, and where they stand in the table.
         self.given, self.first, self.room = [], -1, 0
+        # How many bytes its text may have where it lies, if it was moved.
+        self.text_room = 0
         self.loose = kind != DOCUMENT
 
 
@@ -205,6 +208,65 @@ class Document:
         if name != -1:
             self.named(name, "lack")
         self.lacked.setdefault((what, name), [0, n])[0] += 1
+
+    # ---- text that grows, and whether more fits
+
+    def with_text(self, n, call, kinds):
+        x = self.node(n, call)
+        if x.kind not in kinds:
+            raise Trap(call)
+        return x
+
+    def note(self, x, what, a):
+        if self.table.find(x.n, what) is None:
+            self.table.add(x.n, what, (a, 0, 0, 0))
+        else:
+            self.table.chains[x.n][what] = (a, 0, 0, 0)
+
+    def text_more(self, n, data):
+        x = self.with_text(n, "text_more", (TEXT, COMMENT, INSTRUCTION))
+        if not data:
+            return
+        end, new = x.at + len(x.data), x.data + data
+        if end == len(self.text):
+            self.text += data
+        elif len(new) <= x.text_room:
+            self.text[end:end + len(data)] = data
+        else:
+            x.at, x.text_room = len(self.text), 2 * len(new)
+            self.text += new + bytes(len(new))
+            self.note(x, TEXT_ROOM, x.text_room)
+        x.data = new
+        self.changes += 1
+
+    def split(self, n, at):
+        x = self.with_text(n, "split", (TEXT,))
+        k = at - x.at
+        if not 0 <= k <= len(x.data) or k < len(x.data) and x.data[k] & 192 == 128:
+            raise Trap("split")
+        y = Node(len(self.nodes), TEXT, data=x.data[k:], at=at)
+        self.nodes.append(y)
+        x.data, x.text_room = x.data[:k], 0
+        self.table.drop(n, TEXT_ROOM)
+        if x.up:
+            x.up.kids.insert(x.up.kids.index(x) + 1, y)
+            y.up, y.loose = x.up, False
+        self.changes += 1
+        return y.n
+
+    def fits(self, nodes, attributes, size, onto):
+        x = self.node(onto, "fits")
+        if min(nodes, attributes, size) < 0:
+            raise Trap("fits")
+        most, last = self.impossible, self.impossible // 2 + 1
+        cells, letters = attributes, size
+        # What ends its table stays there if nothing else can be added to that. Otherwise it may move, and more than once.
+        if x.kind == ELEMENT and x.given and attributes and (nodes or x.first + len(x.given) != self.cells):
+            cells = 2 * len(x.given) + 4 * attributes
+        if x.kind in (TEXT, COMMENT, INSTRUCTION) and x.data and size and (nodes or attributes or x.at + len(x.data) != len(self.text)):
+            letters = 2 * len(x.data) + 4 * size
+        return (len(self.nodes) + nodes <= most and self.table.rows + 2 * nodes + 2 * (onto != 0) <= most and self.cells + cells <= most and
+                len(self.text) + letters <= most and len(self.names) + len(self.others) + attributes <= last and len(self.values) + attributes < last)
 
     # ---- the calls that change
 
@@ -384,6 +446,10 @@ def run(script, names, impossible):
         # The model has no builders: whichever is used, the answers are the same.
         if line in ("builder", "other"):
             continue
+        # A guess changes no answer.
+        if line.startswith("with "):
+            d, each = Document(names, impossible), False
+            continue
         w = line.split()
         v = numbers(w[1:], names)
         data = line.partition(":")[2].encode()
@@ -410,6 +476,10 @@ def run(script, names, impossible):
             d.table.add(v[0], v[1], tuple(v[2:]))
         elif w[0] == "note_drop":
             yield str(d.table.drop(v[0], v[1])).lower()
+        elif w[0] == "text_more":
+            d.text_more(v[0], data)
+        elif w[0] == "split":
+            yield str(d.split(v[0], v[1]))
         elif w[0] in CHANGES:
             answer = given(d, w[0], v, data)
             if answer is not None:
@@ -465,6 +535,11 @@ def asked(d, call, v, data):
         if not 0 <= v[0] < len(d.values):
             raise Trap("")
         yield f'"{d.values[v[0]].decode()}"' if call == "value" else str(d.values[v[0]] == data).lower()
+    elif call == "fits":
+        yield str(d.fits(*v)).lower()
+    elif call == "guess":
+        attributes = v[4] + v[4] // 3 + 4
+        yield f"{2 * v[0] + v[1] + 8} {attributes} {attributes // 3 + 16} {(v[3] + 3 * v[2] // 8) * 33 // 32 + 256}"
     elif call == "lacks":
         yield str(len(d.lacked))
     elif call == "lack_at":
@@ -491,6 +566,28 @@ def asked(d, call, v, data):
         raise SystemExit(f"FAIL the model has no call {call}")
 
 
+def dearest(has, more, behind, single=False, way=False):
+    """The most that a table grows by when `more` places are added to it, some to a run of `has` and the others to new ones, in any order and in any pieces, or one by
+    one if `single`; `behind` says whether something stands behind the run from the beginning. With `way` it answers the pieces, those of others below 0."""
+    @functools.lru_cache(None)
+    def go(size, room, behind, left):
+        if not left:
+            return 0, ()
+        best = (-1, ())
+        for p in range(1, 2 if single else left + 1):
+            new = size + p
+            if not behind and size >= room:
+                cost, then = p, go(new, room, False, left - p)
+            elif new <= room:
+                cost, then = 0, go(new, room, behind, left - p)
+            else:
+                cost, then = 2 * new, go(new, 2 * new, False, left - p)
+            other = go(size, room, True, left - p)
+            best = max(best, (cost + then[0], (p, *then[1])), (p + other[0], (-p, *other[1])), key=lambda x: x[0])
+        return best
+    return go(has, 0, behind, more)[way]
+
+
 def chains(seed, count, names, longest=60):
     """Random scripts: each a document of its own, grown, changed, and looked at in every way after every few calls."""
     r, out = random.Random(seed), []
@@ -512,6 +609,15 @@ def chains(seed, count, names, longest=60):
             for i in range(24):
                 do(f"name_of 0 :n{i}")
         for _ in range(r.randint(60, 160) if many else r.randint(1, longest)):
+            if not many and r.random() < 0.02:
+                for does in promised(r, d):
+                    do(does)
+                continue
+            if not many and r.random() < 0.12:
+                does = grown(r, d, words)
+                if does:
+                    do(does)
+                continue
             loose = [x for x in d.nodes if x.loose and x.kind != FRAGMENT]
             inside = [x for x in d.nodes if not x.loose and x.kind != DOCUMENT]
             tops = [x for x in d.nodes if x.kind in (DOCUMENT, ELEMENT, FRAGMENT)]
@@ -538,7 +644,7 @@ def chains(seed, count, names, longest=60):
                 if may:
                     do(f"move_children {a.n} {r.choice(may).n}")
             elif what < 0.93:
-                x, note = r.choice(d.nodes), r.choice((TEXT_ROOM, 6))
+                x, note = r.choice(d.nodes), r.choice((7, 6))
                 do(f"note_add {x.n} {note} {r.randint(0, 9)} {r.randint(0, 9)} 0 {len(script)}" if d.table.find(x.n, note) is None else f"note_drop {x.n} {note}")
             elif what < 0.97:
                 empty = [x for x in d.nodes if x.name == template and x.kind == ELEMENT and not x.content]
@@ -556,13 +662,42 @@ def chains(seed, count, names, longest=60):
         script += [f"look {x.n}" for x in d.nodes]
         script += [f"content {x.n}" for x in d.nodes if x.name == template] + [f"host {x.n}" for x in d.nodes if x.kind == FRAGMENT]
         script += [f"{y} {x.n}" for x in d.nodes if x.kind == DOCTYPE for y in ("public_id", "system_id")]
-        script += [f"note {x.n} {y}" for x in d.nodes for y in (TEXT_ROOM, ATTRIBUTE_ROOM, 6)]
+        script += [f"note {x.n} {y}" for x in d.nodes for y in (TEXT_ROOM, ATTRIBUTE_ROOM, 6, 7)]
         roots = [x for x in d.nodes if x.up is None]
         script += [f"{y} {x.n}" for x in roots for y in ("order", "dump")]
         some = r.choice(d.nodes)
         script += [f"order {some.n} {r.choice(d.nodes).n}", f"dump {some.n}", "notes"]
         out.append(script)
     return out
+
+
+def promised(r, d):
+    """After a yes: all that was asked for, in the order that takes the most. Calls for a text that is there already and for new ones."""
+    texts = [x for x in d.nodes if x.kind in (TEXT, COMMENT, INSTRUCTION) and x.data]
+    if not texts:
+        return
+    x, more = r.choice(texts), r.randint(1, 12)
+    has, before = len(x.data), len(d.text)
+    yield f"fits {more} 0 {more} {x.n}"
+    for p in dearest(has, more, x.at + has != before, way=True):
+        yield f"text_more {x.n} :{'b' * p}" if p > 0 else f"text :{'c' * -p}"
+    if len(d.text) - before > 2 * has + 4 * more:
+        raise SystemExit(f"FAIL {has} bytes that got {more} more took {len(d.text) - before}")
+
+
+def grown(r, d, words):
+    """A random call that lets a text grow or parts it, or asks what fits, near the edge or far from it; or nothing."""
+    texts = [x for x in d.nodes if x.kind in (TEXT, COMMENT, INSTRUCTION)]
+    if r.random() < 0.2 or not texts:
+        near = lambda: r.choice((0, 1, r.randint(0, 40), f"~{r.randint(0, 200)}", f"${r.randint(0, 700)}"))  # noqa: E731
+        asked = [0, 0, 0]
+        asked[r.randrange(3)] = near()
+        return f"fits {asked[0]} {asked[1]} {asked[2]} {r.choice(d.nodes).n}"
+    x = r.choice(texts[:3]) if r.random() < 0.6 else r.choice(texts)
+    if r.random() < 0.7 or x.kind != TEXT:
+        return f"text_more {x.n} :{r.choice(words)}"
+    places = [k for k in range(len(x.data) + 1) if k == len(x.data) or x.data[k] & 192 != 128]
+    return f"split {x.n} {x.at + r.choice(places)}"
 
 
 def attributed(r, d, names):
@@ -613,6 +748,10 @@ def run_one(d, line):
         d.table.add(v[0], v[1], tuple(v[2:]))
     elif w[0] == "note_drop":
         d.table.drop(v[0], v[1])
+    elif w[0] == "text_more":
+        d.text_more(v[0], data)
+    elif w[0] == "fits":
+        return ()
     elif w[0] in CHANGES:
         given(d, w[0], v, data)
     elif w[0] not in ("builder", "other"):

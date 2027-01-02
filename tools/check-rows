@@ -95,6 +95,22 @@ def large(what, n, other):
         return f"{n} lacked, the last {n - 1} 2 times, sound\n"
     if what == "puts":
         return f"{n} put, {other} bytes, sound\n"
+    if what == "edge":
+        return "65535 nodes, 65534 bytes, sound\n65535 bytes, sound, an empty identifier is there\ntrue true\ntrue false\n"
+    if what == "texts":
+        return "20: no\n20: no\n2040: yes, within, sound\n2040: yes, within, sound\n2039: no\n"
+    if what == "attributes":
+        return "20: no\n240: yes, within, sound\n239: no\n"
+    if what == "pieces":
+        return "10: no\n18: yes, within, sound\n17: no\n"
+    if what == "orders":
+        return "".join(f"{h} {m} {str(behind).lower()}: {model.dearest(h, m, behind)} bytes, {model.dearest(h, m, behind, True)} attributes\n"
+                       for h in range(1, n + 1) for m in range(1, other + 1) for behind in (False, True))
+    if what == "cut":
+        return "within\n"
+    if what == "past":
+        # A trap, and nothing said.
+        return None
     if what == "hold":
         return "within\n"
     if what == "deep":
@@ -195,7 +211,7 @@ def reserve(home):
 # How many steps a call may take, by the letter that stands behind them: a key that is a number found (f), or made or taken out (n); a lack found (l) or made
 # (k); so with bytes, by their count (F, M); an attribute put (a) or not, since the element has one of that name (s), after a look at the first
 # sixteen and then for the element.
-STEPS = {"f": 70, "n": 140, "l": 140, "k": 280, "a": 16 + 70 + 140, "s": 16 + 70 + 70, "t": 16 + 70 + 2 * 140}
+STEPS = {"f": 70, "n": 140, "l": 140, "k": 280, "a": 16 + 70 + 140, "s": 16 + 70 + 70, "t": 16 + 70 + 2 * 140, "w": 70 + 140}
 # Each row: which hash of bytes, the real one, always 0, or the key's last four bytes; what the program does; whether the number of slots must never change.
 BOTH = "0 wrong, sound, sound"
 FLOODS = {"flood.notes": ("", ["notes", 1000000, 100000], "enough nodes, 0 wrong, sound"), "flood.one-slot.values": ("zero", ["values", 100000], BOTH),
@@ -205,6 +221,7 @@ FLOODS = {"flood.notes": ("", ["notes", 1000000, 100000], "enough nodes, 0 wrong
           "flood.densest": ("zero", ["densest", 0], "0 wrong, sound"), **{f"flood.parting.{way}": ("tail", ["parting", 8193, way], "0 wrong, sound") for way in range(9)},
           "value.slots-of-the-guess.few": ("", ["guessed", 44, 1500], "within"), "value.slots-of-the-guess.right": ("", ["guessed", 1500, 1500], "within"),
           "value.slots-of-the-guess.many": ("", ["guessed", 100000, 100000], "within"), "attribute.put-steps-counted": ("", ["puts", 10000, 50000], BOTH),
+          "text.more-many-times": ("", ["more", 100000], "0 wrong, sound"), "text.two-in-turn": ("", ["turned", 100000], "0 wrong, sound"),
           "flood.lacks": ("", ["lacks", 100000], "100000 lacked, sound")}
 
 
@@ -246,6 +263,11 @@ def flooded(home, engine, args, want, fixed=False):
             most = 0 if fixed else (16 if what == "u" else 8) * keys[0]
             if grown > most:
                 first = first or f"call {calls}, {what}, took {grown} steps to grow and may take {most}"
+        # Far more moves than there may be: the rest would take hours.
+        if moved > 3 * calls + 1000000:
+            p.kill()
+            p.wait()
+            return "", f"{moved} attributes or bytes moved for {calls} calls"
         after += len(part) if first or len(rest) > 1 << 20 else 0
         if after > 20 << 20:
             p.kill()
@@ -259,7 +281,7 @@ def flooded(home, engine, args, want, fixed=False):
     if steps < calls:
         return "", f"{steps} steps are counted in {calls} calls, so this counts nothing"
     if moved > 3 * calls:
-        return "", f"{moved} attributes moved for {calls} calls"
+        return "", f"{moved} attributes or bytes moved for {calls} calls"
     if again > 16 * max(1, keys[0]) * (1 + ("two" in args)):
         return "", f"growing took {again} steps for {keys[0]} keys"
     return f"{steps / calls:.1f} steps a call, at most {worst[0]:.2f} of the bound; growing {again / max(1, keys[0]):.1f} steps a key", ""
@@ -425,7 +447,9 @@ def chained(tree, form, engine, only, bad):
     chain, ran = Chain(tree, form, engine), 0
     for name, (calls, want) in wanted.items():
         ran += 1
-        if calls is want:
+        known = calls is not want
+        calls = scripts.edged(calls, scripts.IMPOSSIBLE[form])
+        if not known:
             want = model.answers(calls, names, scripts.IMPOSSIBLE[form])
         got = [] if chain.wrong else chain.answers(calls, want) if name != "random.chains" else chain.parts(calls, names, scripts.IMPOSSIBLE[form])
         say(f"{name}.{form}", engine, chain.wrong or ("" if scripts.same(got, want) else scripts.difference(got, want)), bad)
@@ -454,6 +478,14 @@ def main():
                                            *((f"hold.{how}-{n}", n, "hold", n, k + 1) for k, how in enumerate(("guessed", "not-guessed", "notes")) for n in (1000, 200000))):
             if size < scripts.IMPOSSIBLE[form]:
                 table[f"{name}.{form}"] = ("large", form, [what, str(n), str(other)], large(what, n, other))
+    # At the edge of 16 bits, which can be reached.
+    for name, what, n in (("grow.fits-at-the-edge", "edge", 0), ("grow.guess-cut", "cut", 1000000), ("grow.past-the-edge.nodes", "past", 1), ("grow.past-the-edge.bytes", "past", 2)):
+        table[f"{name}.tiny"] = ("large", "tiny", [what, str(n), "0"], large(what, n, 0))
+    for name, what in (("grow.fits-another-behind.texts", "texts"), ("grow.fits-another-behind.attributes", "attributes"), ("grow.fits-in-pieces", "pieces")):
+        table[f"{name}.tiny"] = ("fits", "tiny", [what], large(what, 0, 0))
+    # Every order and every cut up to 6 places that grow by 8, in all about 80,000 documents for each form.
+    for form in FORMS:
+        table[f"grow.fits-every-order.{form}"] = ("fits", form, ["orders", "6", "8"], large("orders", 6, 8))
     listed = forms.rows(a.tree)
     bad = [f"row {x} is {'not listed' if x in table else 'listed and missing'} in tests/rows.txt"
            for x in sorted((set(table) | {"region.two-widths", "source.skips"}) ^ set(listed))]
@@ -474,7 +506,7 @@ def main():
                 print(f"SKIP {name} {engine}: it is counted on Linux alone. This is no pass")
                 continue
             ran += 1
-            more, wrong = "", build(engine, home, program != "large") if engine in ("native", "release") else ""
+            more, wrong = "", build(engine, home, program not in ("large", "fits")) if engine in ("native", "release") else ""
             if not wrong:
                 if program == "peak":
                     more, wrong = peaks(home, form, a.peaks)
@@ -482,7 +514,9 @@ def main():
                     more, wrong = reserve(home)
                 else:
                     ended, said = run(engine, home, args)
-                    if (ended, said) != ("exit(0)", want):
+                    if want is None:
+                        wrong = "" if ended.startswith("exit(134)") and not said else f"want a trap, got {said[-200:]!r}, {ended}"
+                    elif (ended, said) != ("exit(0)", want):
                         wrong = f"want {want!r}, got {said[-200:]!r}, {ended}"
             bad += [name] if wrong else []
             print(": ".join(x for x in (f"{result(name, wrong)} {name} {engine}", more, wrong) if x), flush=True)

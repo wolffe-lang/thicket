@@ -123,6 +123,8 @@ pub fn system_id(d: Doc, n: int) -> names.Span {
 /// Makes a node that stands under none: seven stores.
 fn make(mut d: Doc, kind: int, one: int, two: int) -> int {
     let n = d.up.len
+    // That number is no node's, and as a link nothing would stop it.
+    assert(n != place.IMPOSSIBLE, "a document has no room for so many nodes: `fits` says so before")
     let none = place.of(0)
     (mut d.up).push(none)
     (mut d.first).push(none)
@@ -177,6 +179,11 @@ pub fn instruction(mut d: Doc, name: int, src: List[byte], from: int, to: int) -
     n
 }
 
+/// Copies an identifier. An empty one is at the beginning, since behind the last byte that there can be is the impossible place, which says that it is absent.
+fn keep_identifier(mut d: Doc, src: List[byte], from: int, to: int) -> int {
+    if from == to then 0 else keep(mut d, src, from, to)
+}
+
 /// Makes a document type. Both places of an identifier that is absent are -1.
 pub fn doctype(
     mut d: Doc,
@@ -201,8 +208,8 @@ pub fn doctype(
     let n = make(mut d, DOCTYPE, name, 0)
     if no_public && no_system then return n
     let none = place.IMPOSSIBLE
-    let p = if no_public then none else keep(mut d, src, public_from, public_to)
-    let s = if no_system then none else keep(mut d, src, system_from, system_to)
+    let p = if no_public then none else keep_identifier(mut d, src, public_from, public_to)
+    let s = if no_system then none else keep_identifier(mut d, src, system_from, system_to)
     note_add(mut d, n, IDENTIFIERS, p, public_to - public_from, s, system_to - system_from)
     n
 }

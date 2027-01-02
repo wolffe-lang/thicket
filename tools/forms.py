@@ -38,6 +38,8 @@ def source_of(row, tree=ROOT):
     """The program that a row runs."""
     if row == "region.two-widths":
         return tree / "tests/widths/main.lu"
+    if row.startswith("grow.fits-"):
+        return tree / "tests/regions/fits/main.lu"
     return tree / "tests/regions" / row.split(".")[1] / "main.lu"
 
 
@@ -55,7 +57,8 @@ def modules(text, tree=ROOT):
         if not homes:
             raise SystemExit(f"FAIL no module {name} is there")
         for f in homes[0].glob("*.lu"):
-            todo += [re.sub(r"^narrow\.", form, x) for x in re.findall(r"(?m)^use thicket\.([\w.]+)", f.read_text())]
+            # Only a copy of a doubled module means its own form where it says `narrow`.
+            todo += [re.sub(r"^narrow\.", form or "narrow.", x) for x in re.findall(r"(?m)^use thicket\.([\w.]+)", f.read_text())]
     return found
 
 

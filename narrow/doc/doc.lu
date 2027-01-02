@@ -130,7 +130,7 @@ pub fn doc(guess: names.Guess) -> Doc {
         attributes: List[Attribute](),
         values: List[Value](),
         names: List[Name](),
-        guessed: guess.values,
+        guessed: cut(guess.values),
         dropped: 0,
         lacks: List[names.Lack](),
         lack_finds: Forks { list: List[Fork](), free: 0 },
@@ -143,21 +143,24 @@ pub fn doc(guess: names.Guess) -> Doc {
         noted: 0,
         free_note: 0,
     }
-    (mut d.up).reserve(guess.nodes)
-    (mut d.first).reserve(guess.nodes)
-    (mut d.next).reserve(guess.nodes)
-    (mut d.prev).reserve(guess.nodes)
-    (mut d.one).reserve(guess.nodes)
-    (mut d.two).reserve(guess.nodes)
-    (mut d.bits).reserve(guess.nodes)
-    (mut d.attributes).reserve(guess.attributes)
-    (mut d.values).reserve(guess.values)
-    (mut d.text).reserve(guess.bytes)
+    (mut d.up).reserve(cut(guess.nodes))
+    (mut d.first).reserve(cut(guess.nodes))
+    (mut d.next).reserve(cut(guess.nodes))
+    (mut d.prev).reserve(cut(guess.nodes))
+    (mut d.one).reserve(cut(guess.nodes))
+    (mut d.two).reserve(cut(guess.nodes))
+    (mut d.bits).reserve(cut(guess.nodes))
+    (mut d.attributes).reserve(cut(guess.attributes))
+    (mut d.values).reserve(cut(guess.values))
+    (mut d.text).reserve(cut(guess.bytes))
     let root = make(mut d, DOCUMENT, 0, 0)
     d.bits[root] = DOCUMENT as u16
     d.changes = 0
     d
 }
+
+/// A guess, or as much as places can count if it is more.
+fn cut(guess: int) -> int { if guess > place.IMPOSSIBLE then place.IMPOSSIBLE else guess }
 
 /// The bytes that are in use in its tables.
 pub fn size(d: Doc) -> int {
