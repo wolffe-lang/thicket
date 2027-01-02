@@ -42,6 +42,8 @@ pub const QUIRKS: int = 2
 // The bits of a node, beside its kind in the lowest three.
 const KIND: int = 7
 
+const HAS_ATTRIBUTES: int = 8
+
 const LOOSE: int = 16
 
 const HAS_NOTE: int = 32
@@ -60,6 +62,25 @@ struct Note {
     next: place.Place,
 }
 
+// An attribute of an element: its name, in which a mark says that it is the last one, and the number of its value.
+struct Attribute {
+    name: place.Place,
+    value: place.Place,
+}
+
+// A value: where its bytes are in the document's text.
+struct Value {
+    from: place.Place,
+    size: place.Place,
+}
+
+// A name that is not in the fixed list: its namespace, and where its bytes are in the document's text.
+struct Name {
+    space: place.Place,
+    from: place.Place,
+    size: place.Place,
+}
+
 /// A document.
 pub struct Doc {
     // For each node: its parent, its first child, its next sibling, and the one before it, which for a first child is the last one.
@@ -73,17 +94,26 @@ pub struct Doc {
     pub(pkg) bits: List[u16],
     // All text, as UTF-8.
     pub(pkg) text: List[byte],
+    pub(pkg) attributes: List[Attribute],
+    pub(pkg) values: List[Value],
+    names: List[Name],
+    // For how many values there was room from the beginning, by the guess.
+    guessed: int,
+    // How often an attribute was dropped: a builder sees by it that what it knows of an element may be wrong.
+    dropped: int,
+    // What was asked for and not done, and the tree that finds it.
+    lacks: List[names.Lack],
+    lack_finds: Forks,
+    lack_tree: int,
     pub(pkg) notes: List[Note],
-    // The slots that lead to a node's first note: 0 in an empty one, the impossible place in a deleted one, else the note's number and 1.
-    pub(pkg) note_at: List[place.Place],
+    // The tree that finds the first note of a node that has some.
+    note_finds: Forks,
+    note_tree: int,
     pub(pkg) mode: int,
     pub(pkg) changes: int,
     pub(pkg) noted: int,
-    // The first note that is not in use, and 1, or 0; how many slots are full, and how many deleted; and which power of 2 they all are.
+    // The first note that is not in use, and 1, or 0.
     free_note: int,
-    full: int,
-    deleted: int,
-    power: int,
 }
 
 /// An empty document, in the region that is current, with room as guessed.
@@ -97,15 +127,21 @@ pub fn doc(guess: names.Guess) -> Doc {
         two: List[place.Place](),
         bits: List[u16](),
         text: List[byte](),
+        attributes: List[Attribute](),
+        values: List[Value](),
+        names: List[Name](),
+        guessed: guess.values,
+        dropped: 0,
+        lacks: List[names.Lack](),
+        lack_finds: Forks { list: List[Fork](), free: 0 },
+        lack_tree: NOTHING,
         notes: List[Note](),
-        note_at: List[place.Place](),
+        note_finds: Forks { list: List[Fork](), free: 0 },
+        note_tree: NOTHING,
         mode: NO_QUIRKS,
         changes: 0,
         noted: 0,
         free_note: 0,
-        full: 0,
-        deleted: 0,
-        power: 0,
     }
     (mut d.up).reserve(guess.nodes)
     (mut d.first).reserve(guess.nodes)
@@ -114,6 +150,8 @@ pub fn doc(guess: names.Guess) -> Doc {
     (mut d.one).reserve(guess.nodes)
     (mut d.two).reserve(guess.nodes)
     (mut d.bits).reserve(guess.nodes)
+    (mut d.attributes).reserve(guess.attributes)
+    (mut d.values).reserve(guess.values)
     (mut d.text).reserve(guess.bytes)
     let root = make(mut d, DOCUMENT, 0, 0)
     d.bits[root] = DOCUMENT as u16
@@ -123,8 +161,14 @@ pub fn doc(guess: names.Guess) -> Doc {
 
 /// The bytes that are in use in its tables.
 pub fn size(d: Doc) -> int {
-    // Of each node six places and two bytes of bits; of a note seven places.
-    place.bytes(6 * d.up.len + 7 * d.notes.len + d.note_at.len) + 2 * d.up.len + d.text.len
+    // Of each node six places and two bytes of bits; of a note seven places, of a name three, of an attribute and of a value two; of an entry of a tree two and a
+    // number; of a lack four numbers.
+    let forks = d.note_finds.list.len + d.lack_finds.list.len
+    let places = 6 * d.up.len +
+        7 * d.notes.len +
+        3 * d.names.len +
+        2 * (d.attributes.len + d.values.len + forks)
+    place.bytes(places) + 2 * d.up.len + d.text.len + 8 * (4 * d.lacks.len + forks)
 }
 
 /// Its mode.

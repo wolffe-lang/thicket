@@ -293,3 +293,159 @@ fragment
 = 2
 set_content 1 2
 ! set_content
+
+[trap.attribute-add-no-element]
+text :a
+= 1
+add 1 @AT_CLASS :x
+! attribute_add
+
+[trap.attribute-add-no-node]
+add 9 @AT_CLASS :x
+! attribute_add
+
+[trap.attribute-add-no-name]
+element @P
+= 1
+add 1 +0 :x
+! attribute_add
+
+[trap.attribute-add-below-zero]
+element @P
+= 1
+add 1 -1 :x
+! attribute_add
+
+[trap.attribute-set-no-element]
+text :a
+= 1
+set 1 @AT_CLASS :x
+! attribute_set
+
+[trap.attribute-set-no-node]
+set 9 @AT_CLASS :x
+! attribute_set
+
+[trap.attribute-set-no-name]
+element @P
+= 1
+set 1 +0 :x
+! attribute_set
+
+[trap.attribute-set-below-zero]
+element @P
+= 1
+set 1 -1 :x
+! attribute_set
+
+[trap.attribute-drop-no-element]
+text :a
+= 1
+drop 1 @AT_CLASS
+! attribute_drop
+
+[trap.attribute-drop-no-node]
+drop 9 @AT_CLASS
+! attribute_drop
+
+[trap.attribute-drop-no-name]
+element @P
+= 1
+drop 1 +0
+! attribute_drop
+
+[trap.attribute-drop-below-zero]
+element @P
+= 1
+drop 1 -1
+! attribute_drop
+
+[trap.attribute-put-no-element]
+text :a
+= 1
+value_of :x
+= 0
+put 1 @AT_CLASS 0
+! attribute_put
+
+[trap.attribute-put-no-name]
+element @P
+= 1
+value_of :x
+= 0
+put 1 +0 0
+! attribute_put
+
+[trap.attribute-put-no-value]
+element @P
+= 1
+value_of :x
+= 0
+put 1 @AT_CLASS 1
+! attribute_put
+
+[trap.attribute-put-below-zero]
+element @P
+= 1
+value_of :x
+= 0
+put 1 @AT_CLASS -1
+! attribute_put
+
+[trap.name-of-a-kept-namespace]
+name_of 7 :a
+! name_of
+
+[trap.name-of-namespace-15]
+name_of 15 :a
+! name_of
+
+[trap.name-of-namespace-below-zero]
+name_of -1 :a
+! name_of
+
+[trap.name-of-no-address]
+name_of ^0 :a
+! name_of
+
+[trap.name-of-an-address-with-a-namespace]
+name_of 1 :urn:a
+= +0
+name_of ^0 :a
+! name_of
+
+[trap.element-other-no-name]
+name_of 0 :a
+= +0
+element +1
+! element
+
+[trap.lack-no-name]
+lack 1 +0 0
+! lack
+
+[trap.lack-below-no-name]
+lack 1 -2 0
+! lack
+
+[trap.lack-no-node]
+lack 1 @P 1
+! lack
+
+[trap.reading.no-value]
+value 0
+!
+
+[trap.reading.no-other-name]
+name_of 0 :a
+= +0
+name_text +1
+!
+
+[trap.reading.no-lack]
+lack_at 0
+!
+
+[trap.lack-what-below-zero]
+lack -1 @P 0
+! lack

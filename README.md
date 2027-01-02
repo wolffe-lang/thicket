@@ -3,8 +3,8 @@
 A reading engine, written in [wolf](https://github.com/wolffe-lang/wolf-lang): it is to turn HTML, XHTML, EPUB books, Markdown and plain
 text into laid-out pages and to draw them, for [birch](https://github.com/wolffe-lang/birch), a reader.
 
-**Status: just begun.** So far there is the document without its attributes: nodes can be made, hung, moved, taken out, walked and written down, in
-both widths. Attributes, and everything that fills a document from a file, are still to come. Nothing can be read with it yet.
+**Status: just begun.** So far there is the document: nodes, names, attributes and their values can be made, moved, taken out, walked and written
+down, in both widths. Text that grows, and everything that fills a document from a file, are still to come. Nothing can be read with it yet.
 
 ## How a document is stored
 
@@ -15,6 +15,11 @@ other limit: a document that is too large for that is opened with places of 64 b
 Both kinds are in one program. The modules that know a document are written once, in `narrow/`, and `tools/make-wide` makes their copy in `wide/`, in
 which only the width of a place differs. `names/` is on neither side and holds what both share. [docs/WIDTHS.md](docs/WIDTHS.md) says how this works,
 and how it is checked that an ordinary document does not pay for it.
+
+A file chooses its own names, values, and which nodes have rare facts, and it can choose them so that a common hash table gets slow: the work would grow with
+the square of the file. So whatever is found here by a key that a file chooses is found in a number of steps that the length of the key bounds, whatever
+other keys there are. Numbers are found in trees of their bits, and bytes by a hash and, where keys meet in one slot, by such a tree as well. The rows `flood.`
+count the steps against keys that were chosen to be slow.
 
 ## Working on it
 

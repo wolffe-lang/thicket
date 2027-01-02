@@ -608,6 +608,38 @@ set_mode 1
 =   15 sound
 set_mode 1
 =   15 sound
+name_of 0 :data-x
+= +0
+=   15 sound
+value_of :v
+= 0
+=   15 sound
+add 6 +0 :v
+= true
+=   16 sound
+add 6 +0 :w
+= false
+=   16 sound
+put 6 @AT_ID 0
+= true
+=   17 sound
+put 6 @AT_ID 0
+= false
+=   17 sound
+set 6 @AT_ID :v
+=   17 sound
+set 6 @AT_ID :w
+=   18 sound
+set 6 @AT_CLASS :v
+=   19 sound
+drop 6 @AT_CLASS
+= true
+=   20 sound
+drop 6 @AT_CLASS
+= false
+=   20 sound
+lack 1 @P 6
+=   20 sound
 
 [tree.dump-of]
 element @P
@@ -797,3 +829,92 @@ look 1
 = 1 up 2 first 0 last 0 next 0 prev 0 name @P
 check
 = sound
+
+# What the public tests have no word for has its address in braces; `{}` says that an element is in no namespace.
+[tree.dump-namespaces]
+name_of 0 :urn:a
+= +0
+name_of ^0 :b
+= +1
+name_of 4 :b
+= +2
+name_of 5 :b
+= +3
+name_of 6 :b
+= +4
+name_of 0 :b
+= +5
+element @P
+= 1
+element @B
+= 2
+append 1 2
+element @SVG_A
+= 3
+append 1 3
+element @MATH_MI
+= 4
+append 1 4
+element +1
+= 5
+append 1 5
+element +2
+= 6
+append 1 6
+element +3
+= 7
+append 1 7
+element +4
+= 8
+append 1 8
+element +5
+= 9
+append 1 9
+name_of 2 :b
+= +6
+name_of 3 :b
+= +7
+add 1 +5 :v
+= true
+add 1 @B :v
+= true
+add 1 +6 :v
+= true
+add 1 +7 :v
+= true
+add 1 +2 :v
+= true
+add 1 +3 :v
+= true
+add 1 +4 :v
+= true
+add 1 +1 :v
+= true
+add 1 @AT_ID :v
+= true
+dump 1
+= | <p>
+= |   b="v"
+= |   html b="v"
+= |   id="v"
+= |   math b="v"
+= |   svg b="v"
+= |   xlink b="v"
+= |   xml b="v"
+= |   xmlns b="v"
+= |   {urn:a} b="v"
+= |   <b>
+= |   <svg a>
+= |   <math mi>
+= |   <{urn:a} b>
+= |   <{http://www.w3.org/1999/xlink} b>
+= |   <{http://www.w3.org/XML/1998/namespace} b>
+= |   <{http://www.w3.org/2000/xmlns/} b>
+= |   <{} b>
+= (322 bytes)
+# A document type and an instruction have names without a namespace, and nothing says so.
+doctype +5 - -
+= 10
+dump 10
+= | <!DOCTYPE b>
+= (15 bytes)

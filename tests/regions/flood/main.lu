@@ -1,0 +1,393 @@
+//! Keys that are chosen so that a table by a public hash would be slow: no call may take more steps for that.
+//!
+//!     main notes N K     a note on each of the K of N nodes whose numbers lie worst; then each is found, dropped, and made again
+//!     main values N      N values
+//!     main names N       N names
+//!     main prefixes N    N values, each the one before with a letter more
+//!     main given N       N attributes on one element
+//!     main turns N       N attributes on each of two elements, by turns
+//!     main two N         N attributes on one element by each of two builders, by turns
+//!     main missing N     N keys of which each has a bit in another place, and then 300 short ones, asked for and made; `backward` takes the N from the last on
+//!     main growth N M    the same N keys, and then M short ones
+//!     main densest       a key of 300 bytes, and for each of its bits one that first differs there
+//!     main parting N WAY the N keys of `missing` with four bytes behind them that a build takes for their hash, chosen in one of nine ways
+//!     main guessed N G   N values in a document for which G were guessed
+//!     main puts N BYTES  one value of so many bytes, put on N elements
+//!     main lacks N       N pairs of what and name
+//!
+//! It is built from a copy in which each step writes a character to the error stream. After every call this program writes what the call was and ends the
+//! line: a letter, and behind it how long the key is if it is made of bytes.
+
+use thicket.names
+use thicket.narrow.doc as document
+use thicket.narrow.place
+
+fn notes(n: int, k: int) {
+    var d = document.doc(names.no_guess())
+    for _ in 0..n { let _ = document.element(mut d, names.P) }
+    var bad = List[int]()
+    let limit = 4294967296 / n * k
+    for e in 1..n + 1 {
+        let product: wrapping[u64] = e as u64 as wrapping[u64] * 11400714819323198485
+        if (product >> 32) as int < limit && bad.len < k { (mut bad).push(e) }
+    }
+    var wrong: int = 0
+    for turn in 0..2 {
+        for e in bad {
+            document.note_add(mut d, e, 1, e, turn, 0, 0)
+            eprint_raw("n\n")
+        }
+        for e in bad {
+            let i = document.note_of(d, e, 1)
+            eprint_raw("f\n")
+            if i < 0 || document.note_field(d, i, 0) != e || document.note_field(d, i, 1) != turn {
+                wrong += 1
+            }
+        }
+        if turn == 1 then break
+        for e in bad {
+            if !document.note_drop(mut d, e, 1) { wrong += 1 }
+            eprint_raw("n\n")
+        }
+    }
+    let few = if bad.len * 10 > k * 9 then "enough" else "only {bad.len}"
+    print("{few} nodes, {wrong} wrong, {sound(d)}")
+}
+
+fn sound(d: document.Doc) -> str { if document.check(d).len == 0 then "sound" else "broken" }
+
+/// The bytes of a key: `n` and a number, or so many times the letter `a`.
+fn key(i: int, is_prefix: bool) -> List[byte] {
+    if !is_prefix {
+        let s = "n{i}"
+        return copy s.bytes()
+    }
+    var out = List[byte]()
+    for _ in 0..i { (mut out).push(97 as byte) }
+    out
+}
+
+fn values(n: int, is_prefix: bool) {
+    var d = document.doc(names.no_guess())
+    var b = document.builder(d)
+    var wrong: int = 0
+    for turn in 0..2 {
+        for i in 0..n {
+            region making {
+                let src = key(i, is_prefix)
+                if document.value_of(mut d, mut b, src, 0, src.len) != i { wrong += 1 }
+                let what = if turn == 0 then "M" else "F"
+                eprint_raw("{what}{src.len}\n")
+            }
+        }
+    }
+    print("{wrong} wrong, {sound(d)}, {builder_sound(d, b)}")
+}
+
+fn named(n: int) {
+    var d = document.doc(names.no_guess())
+    var b = document.builder(d)
+    var wrong: int = 0
+    for turn in 0..2 {
+        for i in 0..n {
+            region making {
+                let src = key(i, false)
+                let name = if turn == 0 {
+                    document.name_of(mut d, mut b, names.IN_HTML, src, 0, src.len)
+                } else {
+                    document.find_name_with(d, mut b, names.IN_HTML, src, 0, src.len)
+                }
+                if name != names.COUNT + i { wrong += 1 }
+                let what = if turn == 0 then "M" else "F"
+                eprint_raw("{what}{src.len}\n")
+            }
+        }
+    }
+    print("{wrong} wrong, {sound(d)}, {builder_sound(d, b)}")
+}
+
+fn given(n: int, elements: int) {
+    var d = document.doc(names.no_guess())
+    var b = document.builder(d)
+    for _ in 0..elements { let _ = document.element(mut d, names.P) }
+    let src = copy "v".bytes()
+    let v = document.value_of(mut d, mut b, src, 0, 1)
+    eprint_raw("M1\n")
+    for i in 0..n {
+        region making {
+            let name = key(i, false)
+            document.name_of(mut d, mut b, names.IN_NONE, name, 0, name.len)
+            eprint_raw("M{name.len}\n")
+        }
+    }
+    var wrong: int = 0
+    for turn in 0..2 {
+        for i in 0..n {
+            for e in 1..elements + 1 {
+                if document.attribute_put(mut d, mut b, e, names.COUNT + i, v) != (turn == 0) {
+                    wrong += 1
+                }
+                if turn == 0 { eprint_raw("a\n") } else { eprint_raw("s\n") }
+            }
+        }
+    }
+    print("{wrong} wrong, {sound(d)}, {builder_sound(d, b)}")
+}
+
+/// Key j of those that differ one bit after the other: so many times `@`, and a letter with one lower bit set.
+fn comb(j: int) -> List[byte] {
+    var out = List[byte]()
+    for _ in 0..j / 6 { (mut out).push(64 as byte) }
+    (mut out).push((64 | 1 << 5 - j % 6) as byte)
+    out
+}
+
+/// Makes a name, or only looks for it, and says whether its number is the one that is expected.
+fn is_named(
+    mut d: document.Doc,
+    mut b: document.Builder,
+    src: List[byte],
+    want: int,
+    made: bool,
+) -> bool {
+    let name = if made {
+        document.name_of(mut d, mut b, names.IN_HTML, src, 0, src.len)
+    } else {
+        document.find_name_with(d, mut b, names.IN_HTML, src, 0, src.len)
+    }
+    let what = if made then "M" else "F"
+    eprint_raw("{what}{src.len}\n")
+    name == want
+}
+
+fn missing(n: int, backward: bool) {
+    var d = document.doc(names.no_guess())
+    var b = document.builder(d)
+    var wrong: int = 0
+    for i in 0..n {
+        region making {
+            let src = comb(if backward then n - 1 - i else i)
+            if !is_named(mut d, mut b, src, names.COUNT + i, true) { wrong += 1 }
+        }
+    }
+    for made in [false, true] {
+        for i in 0..300 {
+            region making {
+                var src = List[byte]()
+                for _ in 0..i { (mut src).push(64 as byte) }
+                if !is_named(mut d, mut b, src, if made then names.COUNT + n + i else -1, made) {
+                    wrong += 1
+                }
+            }
+        }
+    }
+    print("{wrong} wrong, {sound(d)}, {builder_sound(d, b)}")
+}
+
+fn growth(n: int, m: int) {
+    var d = document.doc(names.no_guess())
+    var b = document.builder(d)
+    var wrong: int = 0
+    for i in 0..n {
+        region making { if !is_named(mut d, mut b, comb(i), names.COUNT + i, true) { wrong += 1 } }
+    }
+    for i in 0..m {
+        region making {
+            if !is_named(mut d, mut b, key(i, false), names.COUNT + n + i, true) { wrong += 1 }
+        }
+    }
+    print("{wrong} wrong, {sound(d)}, {builder_sound(d, b)}")
+}
+
+fn two(n: int) {
+    var d = document.doc(names.no_guess())
+    var b = document.builder(d)
+    // This one is used only when all names are there, and first takes them in.
+    var c = document.builder(d)
+    let e = document.element(mut d, names.P)
+    let src = copy "v".bytes()
+    let v = document.value_of(mut d, mut b, src, 0, 1)
+    eprint_raw("M1\n")
+    for i in 0..2 * n {
+        region making { let _ = is_named(mut d, mut b, key(i, false), names.COUNT + i, true) }
+    }
+    let _ = document.find_name_with(d, mut c, names.IN_HTML, src, 0, 1)
+    let _ = document.value_of(mut d, mut c, src, 0, 1)
+    eprint_raw("u\n")
+    var wrong: int = 0
+    for i in 0..n {
+        if !document.attribute_put(mut d, mut b, e, names.COUNT + 2 * i, v) { wrong += 1 }
+        // What the other one added is taken in here, which is as much as to make it.
+        eprint_raw("t\n")
+        if !document.attribute_put(mut d, mut c, e, names.COUNT + 2 * i + 1, v) { wrong += 1 }
+        eprint_raw("t\n")
+    }
+    for i in 0..2 * n {
+        if document.attribute_put(mut d, mut b, e, names.COUNT + i, v) { wrong += 1 }
+        eprint_raw("t\n")
+    }
+    print("{wrong} wrong, {sound(d)}, {builder_sound(d, b)}")
+}
+
+/// A key of 300 bytes, in which every other bit is set.
+fn whole() -> List[byte] {
+    var out = List[byte]()
+    for _ in 0..150 {
+        (mut out).push(170 as byte)
+        (mut out).push(85 as byte)
+    }
+    out
+}
+
+/// Number i of the keys around it: itself, or the one that leaves it at a place, by ending there or by another bit.
+fn dense(i: int) -> List[byte] {
+    let all = whole()
+    if i == 0 then return all
+    var out = List[byte]()
+    let at = (i - 1) / 9
+    let bit = (i - 1) % 9
+    for k in 0..at { (mut out).push(all[k]) }
+    if bit > 0 { (mut out).push((all[at] as int ^ 1 << 8 - bit) as byte) }
+    out
+}
+
+fn densest() {
+    var d = document.doc(names.no_guess())
+    var b = document.builder(d)
+    var wrong: int = 0
+    let n: int = 2701
+    // In no order, each once.
+    for j in 0..n {
+        region making {
+            if !is_named(mut d, mut b, dense(j * 1009 % n), names.COUNT + j, true) { wrong += 1 }
+        }
+    }
+    for j in 0..n {
+        region asking {
+            if !is_named(mut d, mut b, dense(j * 1009 % n), names.COUNT + j, false) { wrong += 1 }
+        }
+    }
+    region behind {
+        var src = whole()
+        (mut src).push(120 as byte)
+        if !is_named(mut d, mut b, src, -1, false) { wrong += 1 }
+    }
+    // These are no texts, so `check` would say so.
+    print("{wrong} wrong, {builder_sound(d, b)}")
+}
+
+fn builder_sound(d: document.Doc, b: document.Builder) -> str {
+    if document.is_sound(d, b) then "sound" else "broken"
+}
+
+/// The hash that key j of n gets: what a file could choose so that keys stay together or part when there are more slots.
+fn chosen(j: int, n: int, way: int) -> int {
+    if way == 1 then return if j > 0 && j < 18 then 1 << 3 + j else 0
+    if way == 2 {
+        var out: int = 0
+        for bit in 0..20 { out += (j >> bit & 1) << 19 - bit }
+        return out
+    }
+    if way == 3 || way == 4 then return j * 16 / n << 4
+    if way == 5 then return (j & 1) * (2 * n - 2)
+    if way == 6 then return if j == n / 2 then 2 * n - 2 else 0
+    if way == 7 then return (j as u64 as wrapping[u64] * 11400714819323198485 >> 36) as int
+    if way == 8 then return (j * 7 / 3 & 3) << 20
+    0
+}
+
+fn parting(n: int, way: int) {
+    var d = document.doc(names.no_guess())
+    var b = document.builder(d)
+    var wrong: int = 0
+    for made in [true, false] {
+        for i in 0..n {
+            // Asking takes long, and `is_sound` looks at every key.
+            if !made && i % 16 != 0 {
+                continue
+            }
+            region making {
+                let j = if way == 4 then n - 1 - i else i
+                var src = comb(j)
+                let hash = chosen(j, n, way)
+                for k in 0..4 { (mut src).push((hash >> 21 - 7 * k & 127) as byte) }
+                if !is_named(mut d, mut b, src, names.COUNT + i, made) { wrong += 1 }
+            }
+        }
+    }
+    print("{wrong} wrong, {builder_sound(d, b)}")
+}
+
+fn guessed(n: int, guess: int) {
+    var d = document.doc(names.Guess { nodes: 0, attributes: 0, values: guess, bytes: 8 * n })
+    var held: int = 0
+    region building {
+        let before = region_bytes(building)
+        var b = document.builder(d)
+        for i in 0..n {
+            region making {
+                let src = key(i, false)
+                document.value_of(mut d, mut b, src, 0, src.len)
+                eprint_raw("M{src.len}\n")
+            }
+        }
+        held = region_bytes(building) - before
+    }
+    // 24 bytes in the ordinary form for each that there is or that was guessed, twice as many in the wide one, and for each that shares a slot 20 or 32.
+    let most = (if n > guess then n else guess) * 6 * place.bytes(1) +
+        n * (8 + 3 * place.bytes(1)) +
+        8192
+    print(if held > 0 && held <= most then "within" else "{held} held, at most {most}")
+}
+
+fn puts(n: int, size: int) {
+    var d = document.doc(names.no_guess())
+    var b = document.builder(d)
+    var src = List[byte]()
+    for _ in 0..size { (mut src).push(97 as byte) }
+    let v = document.value_of(mut d, mut b, src, 0, size)
+    eprint_raw("M{size}\n")
+    var wrong: int = 0
+    for _ in 0..n {
+        let e = document.element(mut d, names.P)
+        if !document.attribute_put(mut d, mut b, e, names.AT_CLASS, v) { wrong += 1 }
+        eprint_raw("a\n")
+    }
+    print("{wrong} wrong, {sound(d)}, {builder_sound(d, b)}")
+}
+
+fn lacked(n: int) {
+    var d = document.doc(names.no_guess())
+    for turn in 0..2 {
+        for i in 0..n {
+            document.lack(mut d, i / names.COUNT, i % names.COUNT, 0)
+            if turn == 0 { eprint_raw("k\n") } else { eprint_raw("l\n") }
+        }
+    }
+    print("{document.lacks(d)} lacked, {sound(d)}")
+}
+
+fn main() -> int {
+    let args = env_args()
+    let n = args[1].to_int() else 0
+    region page {
+        match args[0] {
+            "notes" => notes(n, args[2].to_int() else 0),
+            "values" => values(n, false),
+            "names" => named(n),
+            "prefixes" => values(n, true),
+            "given" => given(n, 1),
+            "turns" => given(n, 2),
+            "two" => two(n),
+            "missing" => missing(n, false),
+            "backward" => missing(n, true),
+            "densest" => densest(),
+            "parting" => parting(n, args[2].to_int() else 0),
+            "guessed" => guessed(n, args[2].to_int() else 0),
+            "puts" => puts(n, args[2].to_int() else 0),
+            "growth" => growth(n, args[2].to_int() else 0),
+            _ => lacked(n),
+        }
+    }
+    0
+}

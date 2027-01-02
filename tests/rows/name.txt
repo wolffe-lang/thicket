@@ -1,0 +1,331 @@
+# Names that are not in the fixed list: `+0` is the first of a document, and `^0` the namespace whose address is that name.
+
+[name.other]
+name_of 0 :data-x
+= +0
+name_text +0
+= 0 "data-x"
+name_of 0 :class
+= @AT_CLASS
+name_of 1 :p
+= @P
+name_of 1 :P
+= +1
+name_text +1
+= 1 "P"
+name_of 0 :
+= @EMPTY
+name_of 1 :
+= +2
+name_text +2
+= 1 ""
+element +1
+= 1
+name 1
+= +1
+dump 1
+= | <P>
+= (6 bytes)
+
+[name.same-again]
+name_of 0 :data-x
+= +0
+name_of 0 :data-y
+= +1
+name_of 0 :data-x
+= +0
+builder
+name_of 0 :data-y
+= +1
+name_of 0 :data-z
+= +2
+name_of 0 :class
+= @AT_CLASS
+
+[name.namespace-differs]
+name_of 1 :a
+= @A
+name_of 2 :a
+= @SVG_A
+name_of 0 :a
+= +0
+name_of 3 :a
+= +1
+name_of 0 :a
+= +0
+name_text +0
+= 0 "a"
+name_text +1
+= 3 "a"
+
+[name.find-missing]
+find_name 0 :data-x
+= -1
+find_name 0 :class
+= @AT_CLASS
+find_name 1 :class
+= -1
+find_name 4 :href
+= @XLINK_HREF
+name_of 0 :data-x
+= +0
+find_name 0 :data-x
+= +0
+find_name 1 :data-x
+= -1
+find_name 0 :data-
+= -1
+find_name 0 :data-xy
+= -1
+
+[name.missing-is-no-text]
+text :a
+= 1
+name 1
+= -1
+find_name 0 :nobody
+= -1
+
+[name.fixed-namespaces]
+namespace_of :
+= 0
+namespace_of :http://www.w3.org/1999/xhtml
+= 1
+namespace_of :http://www.w3.org/2000/svg
+= 2
+namespace_of :http://www.w3.org/1998/Math/MathML
+= 3
+namespace_of :http://www.w3.org/1999/xlink
+= 4
+namespace_of :http://www.w3.org/XML/1998/namespace
+= 5
+namespace_of :http://www.w3.org/2000/xmlns/
+= 6
+
+[name.any-namespace]
+namespace_of :http://www.w3.org/2000/Svg
+= -1
+namespace_of :http://www.w3.org/2000/svg/
+= -1
+namespace_of :urn:a
+= -1
+find_name 0 :urn:a
+= -1
+find_name 15 :b
+= -1
+name_of 0 :urn:a
+= +0
+find_name ^0 :b
+= -1
+name_of ^0 :b
+= +1
+name_of ^0 :b
+= +1
+name_text +0
+= 0 "urn:a"
+name_text +1
+= ^0 "b"
+find_name ^0 :b
+= +1
+find_name 0 :b
+= -1
+find_name 15 :b
+= -1
+name_of 0 :urn:b
+= +2
+name_of ^2 :b
+= +3
+name_text +3
+= ^2 "b"
+builder
+name_of ^2 :b
+= +3
+element +3
+= 1
+name 1
+= +3
+
+[name.find-with]
+find_with 0 :data-x
+= -1
+find_with 0 :class
+= @AT_CLASS
+find_with 1 :class
+= -1
+find_with 15 :b
+= -1
+name_of 0 :data-x
+= +0
+name_of 1 :data-x
+= +1
+name_of 0 :
+= @EMPTY
+name_of 1 :
+= +2
+find_with 0 :data-x
+= +0
+find_with 1 :data-x
+= +1
+find_with 1 :
+= +2
+find_with 2 :
+= -1
+find_with 0 :data-
+= -1
+find_with 0 :data-xy
+= -1
+builder
+find_with 1 :data-x
+= +1
+find_with ^0 :data-x
+= -1
+name_of ^0 :data-x
+= +3
+find_with ^0 :data-x
+= +3
+
+# `other` takes the other one of two builders. What one of them made the other finds, and nothing is there twice.
+[name.two-builders]
+element @P
+= 1
+element @Q
+= 2
+name_of 0 :data-x
+= +0
+value_of :v
+= 0
+other
+name_of 0 :data-x
+= +0
+value_of :v
+= 0
+name_of 0 :data-y
+= +1
+value_of :w
+= 1
+other
+value_of :w
+= 1
+name_of 0 :data-y
+= +1
+value_of :u
+= 2
+other
+find_with 0 :data-y
+= +1
+value_of :u
+= 2
+name_of 0 :n0
+= +2
+name_of 0 :n1
+= +3
+name_of 0 :n2
+= +4
+name_of 0 :n3
+= +5
+name_of 0 :n4
+= +6
+name_of 0 :n5
+= +7
+name_of 0 :n6
+= +8
+name_of 0 :n7
+= +9
+name_of 0 :n8
+= +10
+name_of 0 :n9
+= +11
+name_of 0 :n10
+= +12
+name_of 0 :n11
+= +13
+name_of 0 :n12
+= +14
+name_of 0 :n13
+= +15
+name_of 0 :n14
+= +16
+name_of 0 :n15
+= +17
+name_of 0 :n16
+= +18
+name_of 0 :n17
+= +19
+name_of 0 :n18
+= +20
+name_of 0 :n19
+= +21
+add 1 +2 :v
+= true
+add 1 +3 :v
+= true
+add 1 +4 :v
+= true
+add 1 +5 :v
+= true
+add 1 +6 :v
+= true
+add 1 +7 :v
+= true
+add 1 +8 :v
+= true
+add 1 +9 :v
+= true
+add 1 +10 :v
+= true
+add 1 +11 :v
+= true
+add 1 +12 :v
+= true
+add 1 +13 :v
+= true
+add 1 +14 :v
+= true
+add 1 +15 :v
+= true
+add 1 +16 :v
+= true
+add 1 +17 :v
+= true
+add 1 +18 :v
+= true
+add 1 +19 :v
+= true
+other
+add 1 +3 :w
+= false
+add 1 +19 :w
+= false
+add 1 +20 :v
+= true
+other
+add 1 +20 :w
+= false
+# What is taken away while the other one is used is not found any more, and what comes in its place is.
+drop 1 +3
+= true
+add 1 +3 :w
+= true
+other
+add 1 +3 :v
+= false
+drop 1 +5
+= true
+add 1 +21 :u
+= true
+other
+add 1 +21 :w
+= false
+add 1 +5 :u
+= true
+add 2 +5 :v
+= true
+other
+add 1 +5 :v
+= false
+attributes 1
+= +2=0 +4=0 +6=0 +7=0 +8=0 +9=0 +10=0 +11=0 +12=0 +13=0 +14=0 +15=0 +16=0 +17=0 +18=0 +19=0 +20=0 +3=1 +21=2 +5=2
+attributes 2
+= +5=0
+check
+= sound

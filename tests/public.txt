@@ -1,6 +1,8 @@
 # Every public name of thicket: its module, its kind, its name. tools/check-source holds the modules to this list. The modules in narrow/ are
 # there a second time in wide/, with the same names.
+names fn find
 names fn from_of
+names fn namespace_of
 names fn no_guess
 names fn space_of
 names fn to_of
@@ -22,6 +24,13 @@ narrow.doc const NO_QUIRKS
 narrow.doc const QUIRKS
 narrow.doc const TEXT
 narrow.doc fn append
+narrow.doc fn attribute
+narrow.doc fn attribute_add
+narrow.doc fn attribute_drop
+narrow.doc fn attribute_name
+narrow.doc fn attribute_set
+narrow.doc fn attribute_value
+narrow.doc fn builder
 narrow.doc fn byte_at
 narrow.doc fn changes
 narrow.doc fn check
@@ -32,7 +41,9 @@ narrow.doc fn doc
 narrow.doc fn doctype
 narrow.doc fn dump
 narrow.doc fn element
+narrow.doc fn find_name
 narrow.doc fn first
+narrow.doc fn first_attribute
 narrow.doc fn following
 narrow.doc fn fragment
 narrow.doc fn host
@@ -40,12 +51,18 @@ narrow.doc fn insert
 narrow.doc fn instruction
 narrow.doc fn is_loose
 narrow.doc fn kind
+narrow.doc fn lack
+narrow.doc fn lack_at
+narrow.doc fn lacks
 narrow.doc fn last
 narrow.doc fn mode
 narrow.doc fn move_children
 narrow.doc fn name
+narrow.doc fn name_of
 narrow.doc fn name_text
+narrow.doc fn namespace
 narrow.doc fn next
+narrow.doc fn next_attribute
 narrow.doc fn past
 narrow.doc fn prev
 narrow.doc fn public_id
@@ -58,6 +75,10 @@ narrow.doc fn text
 narrow.doc fn text_from
 narrow.doc fn text_to
 narrow.doc fn up
+narrow.doc fn value_from
+narrow.doc fn value_is
+narrow.doc fn value_to
+narrow.doc struct Builder
 narrow.doc struct Doc
 narrow.place const IMPOSSIBLE
 narrow.place const LAST

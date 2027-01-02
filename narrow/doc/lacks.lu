@@ -1,0 +1,35 @@
+//! What a document asked for and thicket does not do: one entry for each different pair of what and name, found by a tree, since a file chooses the names.
+
+use thicket.names
+
+/// Counts something that a node asked for, under a name or -1. The node that asked first is kept.
+pub fn lack(mut d: Doc, what: int, name: int, n: int) {
+    assert(is_node(d, n), "lack: there is no such node")
+    assert(what >= 0, "lack: there is nothing that has a number below 0")
+    assert(name == -1 || is_name(d, name), "lack: there is no such name")
+    var other = names.Lack { what: 0, name: -1, count: 0, node: 0 }
+    if d.lack_tree != NOTHING {
+        let i = lead(d.lack_finds, d.lack_tree, what, name + 1)
+        if d.lacks[i].what == what && d.lacks[i].name == name {
+            d.lacks[i].count += 1
+            return
+        }
+        other = copy d.lacks[i]
+    }
+    (mut d.lacks).push(names.Lack { what: what, name: name, count: 1, node: n })
+    d.lack_tree = hang_leaf(
+        mut d.lack_finds,
+        d.lack_tree,
+        what,
+        name + 1,
+        other.what,
+        other.name + 1,
+        d.lacks.len - 1,
+    )
+}
+
+/// How many different ones there are.
+pub fn lacks(d: Doc) -> int { d.lacks.len }
+
+/// One of them, in the order in which each was first met.
+pub fn lack_at(d: Doc, i: int) -> names.Lack { copy d.lacks[i] }

@@ -13,7 +13,8 @@ with the forms that tools/make-wide makes, all with the same answers. A row that
 is the release build's alone: fifty documents, one after the other, may hold no more at once than PEAK_BAR documents' memory, in each of five runs, by what
 Linux on x86-64 says; elsewhere that is recorded, and there too until the bar has been seen to catch its planted fault. `region.reserve` records, on Linux alone, what the runtime keeps of a document for the next one. The rows of tests/rows are scripts of calls that
 tests/chain runs; `random.chains` is made by tools/model.py, which answers it too, `name.fixed-all` asks for every name of the fixed list, and `name.of-the-rules` for those in tests/rules.txt. The row
-`region.two-widths` is a tool of its own, tools/check-widths.
+`region.two-widths` is a tool of its own, tools/check-widths. The rows `flood.` count steps in a copy that says each: no key that a file can choose may make
+a call longer than its own length allows. `flood.one-slot` runs the rows of names and attributes where every hash is 0.
 """
 import argparse
 import hashlib
@@ -88,6 +89,12 @@ def marked(nodes):
 
 def large(what, n, other):
     """What tests/regions/large must say, worked out from its description."""
+    if what == "given":
+        return f"{n} added, {n} in order, sound\n"
+    if what == "lacked":
+        return f"{n} lacked, the last {n - 1} 2 times, sound\n"
+    if what == "puts":
+        return f"{n} put, {other} bytes, sound\n"
     if what == "hold":
         return "within\n"
     if what == "deep":
@@ -96,29 +103,16 @@ def large(what, n, other):
         # The even places went behind the last, from the first on, and the odd ones before the first.
         kids = [i + 1 for i in range(n) if i % 2][::-1] + [i + 1 for i in range(0, n, 2)]
         return f"{marked([0, *kids])} {marked(kids[::-1])} sound\n0 1 0 sound\n"
-    slots = 16
-    while 2 * (n if what == "many" else other) > slots:
-        slots *= 2
     if what == "come":
-        # Dropped slots fill the half as well, and the notes are then put in again: with a quarter of them or more live there must be twice as many.
-        slots *= 2 if 4 * other >= slots else 1
-        return f"{n - other} gone, {other} in use, {other} notes, {slots} slots, sound\n"
-    # How far all are behind their slots does not depend on the order in which they came.
-    full, steps = [False] * slots, 0
-    for e in range(1, n + 1):
-        at = (e * 11400714819323198485 & (1 << 64) - 1) * slots >> 64
-        while full[at]:
-            at, steps = (at + 1) % slots, steps + 1
-        full[at] = True
-    if steps > n:
-        raise SystemExit("FAIL the searches for notes take more than two steps each")
-    return f"0 wrong, {n} notes, {slots} slots, {steps} steps, sound\n"
+        return f"{n - other} gone, {other} in use, {other} notes, {other - 1} entries, sound\n"
+    return f"0 wrong, {n} notes, {n - 1} entries, sound\n"
 
 
-def build(engine, home):
-    """What the compiler said, if it did not build a program."""
+def build(engine, home, strict=True):
+    """What the compiler said, if it did not build a program. Warnings are refused, but for a program that does not use every call that thicket's modules offer
+    each other, for which there is a warning: tests/chain uses them all."""
     how = ["--release"] if engine == "release" else []
-    got = subprocess.run([forms.WOLF, "build", "--deny-warnings", "--error-limit=0", *how, "main.lu", "-o", f"{engine}.bin"],
+    got = subprocess.run([forms.WOLF, "build", *(["--deny-warnings"] if strict else []), "--error-limit=0", *how, "main.lu", "-o", f"{engine}.bin"],
                          cwd=home, capture_output=True, text=True)
     return "" if got.returncode == 0 else "does not build: " + (got.stdout + got.stderr)[-1500:]
 
@@ -133,7 +127,7 @@ def run(engine, home, args):
         command = [forms.WOLF, "conform-run", "main.lu", "--json", "--checked", *("--argv-hex=" + x.encode().hex() for x in ("main", *args))]
     try:
         got = subprocess.run(command, cwd=home, capture_output=True, text=True, timeout=SECONDS,
-                             env={**os.environ, "WOLF_STD": str(forms.WOLF.parent / "std")})
+                             env=forms.ENV)
     except subprocess.TimeoutExpired:
         return f"more than {SECONDS} s", ""
     if engine != "checked":
@@ -198,6 +192,131 @@ def reserve(home):
     return "; ".join(said), wrong
 
 
+# How many steps a call may take, by the letter that stands behind them: a key that is a number found (f), or made or taken out (n); a lack found (l) or made
+# (k); so with bytes, by their count (F, M); an attribute put (a) or not, since the element has one of that name (s), after a look at the first
+# sixteen and then for the element.
+STEPS = {"f": 70, "n": 140, "l": 140, "k": 280, "a": 16 + 70 + 140, "s": 16 + 70 + 70, "t": 16 + 70 + 2 * 140}
+# Each row: which hash of bytes, the real one, always 0, or the key's last four bytes; what the program does; whether the number of slots must never change.
+BOTH = "0 wrong, sound, sound"
+FLOODS = {"flood.notes": ("", ["notes", 1000000, 100000], "enough nodes, 0 wrong, sound"), "flood.one-slot.values": ("zero", ["values", 100000], BOTH),
+          "flood.one-slot.names": ("zero", ["names", 100000], BOTH), "flood.prefixes": ("", ["prefixes", 2000], BOTH), "flood.one-slot.prefixes": ("zero", ["prefixes", 2000], BOTH),
+          "flood.attributes.one": ("", ["given", 100000], BOTH), "flood.attributes.turns": ("", ["turns", 50000], BOTH), "flood.two-builders": ("", ["two", 50000], BOTH),
+          "flood.missing": ("zero", ["missing", 6000], BOTH), "flood.missing-backward": ("zero", ["backward", 6000], BOTH), "flood.growth": ("zero", ["growth", 8192, 250000], BOTH),
+          "flood.densest": ("zero", ["densest", 0], "0 wrong, sound"), **{f"flood.parting.{way}": ("tail", ["parting", 8193, way], "0 wrong, sound") for way in range(9)},
+          "value.slots-of-the-guess.few": ("", ["guessed", 44, 1500], "within"), "value.slots-of-the-guess.right": ("", ["guessed", 1500, 1500], "within"),
+          "value.slots-of-the-guess.many": ("", ["guessed", 100000, 100000], "within"), "attribute.put-steps-counted": ("", ["puts", 10000, 50000], BOTH),
+          "flood.lacks": ("", ["lacks", 100000], "100000 lacked, sound")}
+
+
+# These take long, and steps are the same in both builds: the optimized one alone runs them.
+LONG = ("flood.growth", "flood.missing", "flood.densest", "flood.parting", "flood.one-slot.prefixes")
+
+
+def allowed(what, made):
+    """How many steps a call may take; `made` is what all that made keys before it might."""
+    if what == "u":
+        return made + 1
+    if what[0] in "FM":
+        return (10 * int(what[1:]) + 80) * (1 + (what[0] == "M"))
+    return STEPS[what]
+
+
+def flooded(home, engine, args, want, fixed=False):
+    """The most of its bound that a call took, and what is wrong. A call over its bound fails the row; it goes on for a while then, to say how bad it gets."""
+    p = subprocess.Popen([home / f"{engine}.bin", *map(str, args)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    worst, calls, steps, again, moved, bounds, rest, first, after, keys = (0.0, ""), 0, 0, 0, 0, 0, b"", "", 0, (0, 0)
+    while part := p.stderr.read(1 << 20):
+        lines = (rest + part).split(b"\n")
+        rest = lines.pop()
+        for line in lines:
+            m = re.fullmatch(rb"([x()m]*)([a-zA-Z]\d*)", line)
+            if not m:
+                p.kill()
+                p.wait()
+                return "", f"the program said {line[-200:]!r}"
+            # What stands in brackets is done because a table grew.
+            grown = sum(x.count(b"x") for x in re.findall(rb"\(([^)]*)\)", m[1]))
+            what, used = m[2].decode(), m[1].count(b"x") - grown
+            bound = allowed(what, keys[1])
+            calls, steps, again, moved, bounds = calls + 1, steps + used, again + grown, moved + m[1].count(b"m"), bounds + bound
+            worst = max(worst, (used / bound, f"call {calls}, {what}, took {used} steps and may take {bound}"))
+            first = first or (worst[1] if used > bound else "")
+            # A doubling may take eight steps for each key that is there, however long it is, and all of them together sixteen.
+            keys = (keys[0] + 1, keys[1] + bound) if what[0] == "M" else keys
+            most = 0 if fixed else (16 if what == "u" else 8) * keys[0]
+            if grown > most:
+                first = first or f"call {calls}, {what}, took {grown} steps to grow and may take {most}"
+        after += len(part) if first or len(rest) > 1 << 20 else 0
+        if after > 20 << 20:
+            p.kill()
+            p.wait()
+            return "", f"{first or f'call {calls + 1} did not end'}; the worst of {calls}: {worst[1]}"
+    said = p.stdout.read().decode(errors="replace").strip()
+    if p.wait() != 0 or said != want:
+        return "", f"want {want!r}, got {said[-200:]!r} {rest[-300:]!r}, exit {p.returncode}"
+    if first:
+        return "", f"{first}; the worst of {calls}: {worst[1]}"
+    if steps < calls:
+        return "", f"{steps} steps are counted in {calls} calls, so this counts nothing"
+    if moved > 3 * calls:
+        return "", f"{moved} attributes moved for {calls} calls"
+    if again > 16 * max(1, keys[0]) * (1 + ("two" in args)):
+        return "", f"growing took {again} steps for {keys[0]} keys"
+    return f"{steps / calls:.1f} steps a call, at most {worst[0]:.2f} of the bound; growing {again / max(1, keys[0]):.1f} steps a key", ""
+
+
+def floods(tree, engines, only, bad):
+    """The `flood.` rows, in programs of their own, from copies that count; how many ran."""
+    ran = 0
+    for flat in ("", "zero", "tail"):
+        chosen = {k: v for k, v in FLOODS.items() if v[0] == flat and (not only or k in only or k.rpartition(".")[0] in only)}
+        slots = flat == "zero" and (not only or "flood.one-slot" in only)
+        if not chosen and not slots or not [x for x in engines if x in ("native", "release")]:
+            continue
+        work, lacks = ROOT / ".work" / f"flood-{flat or 'counted'}", ""
+        try:
+            forms.stage(work, tree.resolve(), steps=True, flat=flat)
+        except forms.NothingHashes as e:
+            lacks = str(e)
+        text = (tree / "tests/regions/flood/main.lu").read_text()
+        for form in FORMS:
+            # Numbers of 16 bits are too few for these.
+            if form == "tiny":
+                continue
+            home = lacks or forms.program(work, f"flood-{form}", text.replace(FORMS["narrow"], FORMS[form]))
+            for engine in [x for x in engines if x in ("native", "release")]:
+                wrong = lacks or build(engine, home, False)
+                for name, (_, args, want) in chosen.items():
+                    if engine == "native" and name.startswith(LONG):
+                        continue
+                    more, failed = ("", wrong) if wrong else flooded(home, engine, args, want, name.startswith("value."))
+                    ran += 1
+                    bad += [name] if failed else []
+                    print(": ".join(x for x in (f"{result(name, failed)} {name}.{form} {engine}", more, failed) if x), flush=True)
+        if slots:
+            ran += one_slot(tree, engines, lacks, bad)
+    return ran
+
+
+def one_slot(tree, engines, lacks, bad):
+    """Every row of names and attributes once more, where all keys begin in one slot: the same answers."""
+    names, rows = scripts.written(tree)
+    rows, ran = {k: v for k, v in rows.items() if k.startswith(("name.", "attribute."))}, 0
+    work = ROOT / ".work" / "slot"
+    if not lacks:
+        forms.stage(work, tree.resolve(), looks=True, flat="zero")
+    for form in FORMS:
+        for engine in [x for x in engines if x in ("native", "release")]:
+            chain = None if lacks else Chain(tree, form, engine, work)
+            wrong = lacks or chain.wrong
+            for name, (calls, want) in rows.items():
+                got = [] if wrong else chain.answers(calls, want)
+                wrong = wrong or ("" if scripts.same(got, want) else f"{name}: {scripts.difference(got, want)}")
+            ran += 1
+            say(f"flood.one-slot.{form}", engine, wrong, bad)
+    return ran
+
+
 def result(name, wrong):
     """The word for a run. What is only recorded passes nothing."""
     if wrong:
@@ -208,11 +327,22 @@ def result(name, wrong):
 class Chain:
     """The program of tests/chain in one form and on one engine, which runs scripts of calls."""
 
-    def __init__(self, tree, form, engine):
-        self.engine, self.home = engine, WORK / f"chain-{form}"
+    def __init__(self, tree, form, engine, work=WORK):
+        self.engine, self.home = engine, work / f"chain-{form}"
         if not self.home.exists():
-            forms.program(WORK, f"chain-{form}", (tree / "tests/chain/main.lu").read_text().replace(FORMS["narrow"], FORMS[form]))
+            forms.program(work, f"chain-{form}", (tree / "tests/chain/main.lu").read_text().replace(FORMS["narrow"], FORMS[form]))
         self.wrong = build(engine, self.home) if engine in ("native", "release") else ""
+
+    def parts(self, calls, names, impossible):
+        """What a long script makes it say. The checked machine ends after so many steps, and the interpreter
+        takes long, so these get a few documents at a time, each with the time of a script of its own."""
+        begins = [i for i, x in enumerate(calls) if x == "new"]
+        many = {"checked": 10, "lupin": 4}.get(self.engine, len(begins))
+        cuts, out = [*begins[::many], len(calls)], []
+        for a, b in zip(cuts, cuts[1:]):
+            part = calls[a:b]
+            out += self.answers(part, model.answers(part, names, impossible))
+        return out
 
     def asserted(self, trouble, want):
         """A built program says where an `assert` stopped it, and not its words. They stand there in the source. Of an optimized build they are not asked:
@@ -237,7 +367,7 @@ class Chain:
         else:
             command = [forms.WOLF, "conform-run", "main.lu", "--json", "--checked", *("--argv-hex=" + x.encode().hex() for x in ("main", "script"))]
         try:
-            got = subprocess.run(command, cwd=self.home, capture_output=True, timeout=SECONDS, env={**os.environ, "WOLF_STD": str(forms.WOLF.parent / "std")})
+            got = subprocess.run(command, cwd=self.home, capture_output=True, timeout=SECONDS, env=forms.ENV)
         except subprocess.TimeoutExpired:
             return [f"more than {SECONDS} s"]
         said, trouble = got.stdout.decode(errors="replace"), got.stderr.decode(errors="replace")
@@ -297,7 +427,7 @@ def chained(tree, form, engine, only, bad):
         ran += 1
         if calls is want:
             want = model.answers(calls, names, scripts.IMPOSSIBLE[form])
-        got = [] if chain.wrong else chain.answers(calls, want)
+        got = [] if chain.wrong else chain.answers(calls, want) if name != "random.chains" else chain.parts(calls, names, scripts.IMPOSSIBLE[form])
         say(f"{name}.{form}", engine, chain.wrong or ("" if scripts.same(got, want) else scripts.difference(got, want)), bad)
     return ran
 
@@ -319,7 +449,8 @@ def main():
             table[f"region.reserve.{form}"] = ("reserve", form, [], "")
             table[f"region.peak.{form}"] = ("peak", form, [], "")
         for name, size, what, n, other in (("walk.deep-1000000", 1000000, "deep", 1000000, 0), ("walk.wide-1000000", 1000000, "wide", 1000000, 0), ("note.many.rising", 100000, "many", 100000, 1),
-                                           ("note.many.falling", 100000, "many", 100000, -1), ("note.many.mixed", 100000, "many", 100000, 61803), ("note.come-and-go", 50000, "come", 1000000, 1000),
+                                           ("note.many.falling", 100000, "many", 100000, -1), ("note.many.mixed", 100000, "many", 100000, 61803), ("note.come-and-go", 50000, "come", 1000000, 1000), ("attribute.many", 100000, "given", 100000, 0),
+                                           ("lack.many", 100000, "lacked", 100000, 0), ("attribute.put-steps", 50000, "puts", 10000, 50000),
                                            *((f"hold.{how}-{n}", n, "hold", n, k + 1) for k, how in enumerate(("guessed", "not-guessed", "notes")) for n in (1000, 200000))):
             if size < scripts.IMPOSSIBLE[form]:
                 table[f"{name}.{form}"] = ("large", form, [what, str(n), str(other)], large(what, n, other))
@@ -343,7 +474,7 @@ def main():
                 print(f"SKIP {name} {engine}: it is counted on Linux alone. This is no pass")
                 continue
             ran += 1
-            more, wrong = "", build(engine, home) if engine in ("native", "release") else ""
+            more, wrong = "", build(engine, home, program != "large") if engine in ("native", "release") else ""
             if not wrong:
                 if program == "peak":
                     more, wrong = peaks(home, form, a.peaks)
@@ -359,6 +490,7 @@ def main():
     for form in FORMS:
         for engine in a.engine or ENGINES:
             ran += chained(a.tree, form, engine, a.row, bad)
+    ran += floods(a.tree, a.engine or ENGINES, a.row, bad)
     only = sum(x.startswith("recorded ") for x in lines)
     print("RED" if bad or not ran else "GREEN", f"rows: {ran - only} runs judged, {only} recorded")
     return 1 if bad or not ran else 0

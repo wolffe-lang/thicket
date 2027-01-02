@@ -1,0 +1,186 @@
+//! Trees by the bits of numbers, which find a number in as many steps as it has bits, whatever other numbers there are: a file can choose which numbers these
+//! are, and could make every table by a hash slow.
+//!
+//! A tree is a number too: -1 if it is empty, and otherwise twice the number of a fork, or of a leaf and 1. What a leaf is the caller knows, and where its key
+//! is. A key is a pair: a second number is looked at after the bits of the first one, `high`, which is 0 where there is only one. A fork stands only where two
+//! keys below it differ, so there is one fewer than there are keys.
+
+use thicket.tests.tiny.place
+
+/// An empty tree.
+const NOTHING: int = -1
+
+// A place in a key, and what is below it on either side. The two lowest bits of `at` say which of them are leaves.
+struct Fork {
+    at: int,
+    zero: place.Place,
+    one: place.Place,
+}
+
+// The forks of many trees, and the first one that is free, and 1, or 0. Of a free one `at` leads to the next in the same way, and what was below it is free too.
+struct Forks {
+    list: List[Fork],
+    free: int,
+}
+
+/// On which side of a fork a key is.
+fn side(at: int, high: int, low: int) -> int {
+    let bit = at >> 2
+    (if bit < 64 then low >> bit else high >> bit - 64) & 1
+}
+
+/// What is below a fork on one side.
+fn below(t: Forks, f: int, right: int) -> int {
+    2 * place.number(if right == 1 then t.list[f].one else t.list[f].zero) +
+        (t.list[f].at >> right & 1)
+}
+
+fn set_below(mut t: Forks, f: int, right: int, x: int) {
+    let at = t.list[f].at
+    t.list[f].at = (at | 1 << right) - (1 - (x & 1)) * (1 << right)
+    if right == 1 { t.list[f].one = place.of(x >> 1) } else { t.list[f].zero = place.of(x >> 1) }
+}
+
+/// The one leaf of a tree that is not empty which can have a key: the caller compares.
+fn lead(t: Forks, tree: int, high: int, low: int) -> int {
+    var x = tree
+    while x & 1 == 0 {
+        // step
+        x = below(t, x >> 1, side(t.list[x >> 1].at, high, low))
+    }
+    x >> 1
+}
+
+/// The highest bit of a number above 0.
+fn highest(n: int) -> int {
+    var rest = n
+    var bit: int = 0
+    var half: int = 32
+    while half > 0 {
+        if rest >> half != 0 {
+            rest = rest >> half
+            bit += half
+        }
+        half = half / 2
+    }
+    bit
+}
+
+/// The highest place in which two keys differ.
+fn first_difference(high: int, low: int, high2: int, low2: int) -> int {
+    if high != high2 then 64 + highest(high ^ high2) else highest(low ^ low2)
+}
+
+/// A fork that is free, or a new one.
+fn new_fork(mut t: Forks) -> int {
+    if t.free == 0 {
+        (mut t.list).push(Fork { at: 0, zero: place.of(0), one: place.of(0) })
+        return t.list.len - 1
+    }
+    let f = t.free - 1
+    t.free = t.list[f].at >> 2
+    for right in 0..2 {
+        let x = below(t, f, right)
+        if x & 1 == 0 { give_up(mut t, x) }
+    }
+    f
+}
+
+/// Makes a whole tree free, in one step: what is below its first fork follows when that is used again.
+fn give_up(mut t: Forks, tree: int) {
+    if tree < 0 || tree & 1 == 1 then return
+    let f = tree >> 1
+    t.list[f].at = 4 * t.free + (t.list[f].at & 3)
+    t.free = f + 1
+}
+
+/// Puts a leaf into a tree. `other` and `other2` are the key that `lead` came to, which is another one; the answer is the tree.
+fn hang_leaf(
+    mut t: Forks,
+    tree: int,
+    high: int,
+    low: int,
+    other: int,
+    other2: int,
+    leaf: int,
+) -> int {
+    let here = 2 * leaf + 1
+    if tree < 0 then return here
+    let bit = first_difference(high, low, other, other2)
+    var x = tree
+    var above: int = -1
+    var right: int = 0
+    while x & 1 == 0 && t.list[x >> 1].at >> 2 > bit {
+        // step
+        above = x >> 1
+        right = side(t.list[above].at, high, low)
+        x = below(t, above, right)
+    }
+    let f = new_fork(mut t)
+    t.list[f].at = 4 * bit
+    let mine = side(4 * bit, high, low)
+    set_below(mut t, f, mine, here)
+    set_below(mut t, f, 1 - mine, x)
+    if above < 0 then return 2 * f
+    set_below(mut t, above, right, 2 * f)
+    tree
+}
+
+/// Takes the leaf of a key out, which is there; with it goes the fork above it. The answer is the tree.
+fn take_leaf(mut t: Forks, tree: int, high: int, low: int) -> int {
+    var x = tree
+    var above: int = -1
+    var right: int = 0
+    var over: int = -1
+    var right_over: int = 0
+    while x & 1 == 0 {
+        // step
+        over = above
+        right_over = right
+        above = x >> 1
+        right = side(t.list[above].at, high, low)
+        x = below(t, above, right)
+    }
+    if above < 0 then return NOTHING
+    let rest = below(t, above, 1 - right)
+    // What is below it stays in use.
+    t.list[above].at = 4 * t.free + 3
+    t.free = above + 1
+    if over < 0 then return rest
+    set_below(mut t, over, right_over, rest)
+    tree
+}
+
+/// Puts another leaf in the place of that of a key. The answer is the tree.
+fn change_leaf(mut t: Forks, tree: int, high: int, low: int, leaf: int) -> int {
+    var x = tree
+    var above: int = -1
+    var right: int = 0
+    while x & 1 == 0 {
+        // step
+        above = x >> 1
+        right = side(t.list[above].at, high, low)
+        x = below(t, above, right)
+    }
+    if above < 0 then return 2 * leaf + 1
+    set_below(mut t, above, right, 2 * leaf + 1)
+    tree
+}
+
+/// How many forks are not free, all trees together.
+fn forks_in_use(t: Forks) -> int {
+    var free: int = 0
+    var todo = List[int]()
+    if t.free > 0 { (mut todo).push(t.free - 1) }
+    while free < todo.len {
+        let f = todo[free]
+        free += 1
+        if t.list[f].at >> 2 > 0 { (mut todo).push((t.list[f].at >> 2) - 1) }
+        for right in 0..2 {
+            let x = below(t, f, right)
+            if x & 1 == 0 { (mut todo).push(x >> 1) }
+        }
+        if free > t.list.len then return -1
+    }
+    t.list.len - free
+}
