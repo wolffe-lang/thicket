@@ -57,7 +57,8 @@ def modules(text, tree=ROOT):
         if not homes:
             raise SystemExit(f"FAIL no module {name} is there")
         for f in homes[0].glob("*.lu"):
-            todo += [re.sub(r"^narrow\.", form, x) for x in re.findall(r"(?m)^use thicket\.([\w.]+)", f.read_text())]
+            # Only a copy of a doubled module means its own form where it says `narrow`.
+            todo += [re.sub(r"^narrow\.", form or "narrow.", x) for x in re.findall(r"(?m)^use thicket\.([\w.]+)", f.read_text())]
     return found
 
 
