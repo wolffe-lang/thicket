@@ -247,11 +247,11 @@ fn edge() {
         var d = document.doc(names.no_guess())
         var b = document.builder(d)
         let src = copy "v".bytes()
-        for i in 1..65533 {
+        for i in 1..65531 {
             let e = document.element(mut d, names.P)
             document.attribute_add(mut d, mut b, e, names.AT_CLASS, src, 0, 1)
-            // The first element must move to get one more, and the last one need not.
-            if i >= 65531 { print("{document.fits(d, 0, 1, 1, i)} {document.fits(d, 0, 1, 1, 1)}") }
+            // The first element must move to get one more, for which 6 are counted, and the last one need not.
+            if i >= 65529 { print("{document.fits(d, 0, 1, 1, i)} {document.fits(d, 0, 1, 1, 1)}") }
         }
     }
 }

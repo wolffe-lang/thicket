@@ -2,6 +2,7 @@
 
 Nodes are objects with a list of children. Where the description fixes numbers, as for the notes that are used again, they are worked out here too. `answers` gives what a
 script must print; a misuse raises Trap with the name of the call. `chains` makes random scripts from a seed, of calls that are all allowed."""
+import functools
 import random
 import re
 
@@ -259,10 +260,11 @@ class Document:
             raise Trap("fits")
         most, last = self.impossible, self.impossible // 2 + 1
         cells, letters = attributes, size
-        if x.kind == ELEMENT and x.given and attributes and x.first + len(x.given) != self.cells:
-            cells = 2 * (len(x.given) + attributes)
-        if x.kind in (TEXT, COMMENT, INSTRUCTION) and size and x.at + len(x.data) != len(self.text):
-            letters = 2 * (len(x.data) + size)
+        # What ends its table stays there if nothing else can be added to that. Otherwise it may move, and more than once.
+        if x.kind == ELEMENT and x.given and attributes and (nodes or x.first + len(x.given) != self.cells):
+            cells = 2 * len(x.given) + 4 * attributes
+        if x.kind in (TEXT, COMMENT, INSTRUCTION) and x.data and size and (nodes or attributes or x.at + len(x.data) != len(self.text)):
+            letters = 2 * len(x.data) + 4 * size
         return (len(self.nodes) + nodes <= most and self.table.rows + 2 * nodes + 2 * (onto != 0) <= most and self.cells + cells <= most and
                 len(self.text) + letters <= most and len(self.names) + len(self.others) + attributes <= last and len(self.values) + attributes < last)
 
@@ -564,6 +566,28 @@ def asked(d, call, v, data):
         raise SystemExit(f"FAIL the model has no call {call}")
 
 
+def dearest(has, more, behind, single=False, way=False):
+    """The most that a table grows by when `more` places are added to it, some to a run of `has` and the others to new ones, in any order and in any pieces, or one by
+    one if `single`; `behind` says whether something stands behind the run from the beginning. With `way` it answers the pieces, those of others below 0."""
+    @functools.lru_cache(None)
+    def go(size, room, behind, left):
+        if not left:
+            return 0, ()
+        best = (-1, ())
+        for p in range(1, 2 if single else left + 1):
+            new = size + p
+            if not behind and size >= room:
+                cost, then = p, go(new, room, False, left - p)
+            elif new <= room:
+                cost, then = 0, go(new, room, behind, left - p)
+            else:
+                cost, then = 2 * new, go(new, 2 * new, False, left - p)
+            other = go(size, room, True, left - p)
+            best = max(best, (cost + then[0], (p, *then[1])), (p + other[0], (-p, *other[1])), key=lambda x: x[0])
+        return best
+    return go(has, 0, behind, more)[way]
+
+
 def chains(seed, count, names, longest=60):
     """Random scripts: each a document of its own, grown, changed, and looked at in every way after every few calls."""
     r, out = random.Random(seed), []
@@ -585,6 +609,10 @@ def chains(seed, count, names, longest=60):
             for i in range(24):
                 do(f"name_of 0 :n{i}")
         for _ in range(r.randint(60, 160) if many else r.randint(1, longest)):
+            if not many and r.random() < 0.02:
+                for does in promised(r, d):
+                    do(does)
+                continue
             if not many and r.random() < 0.12:
                 does = grown(r, d, words)
                 if does:
@@ -641,6 +669,20 @@ def chains(seed, count, names, longest=60):
         script += [f"order {some.n} {r.choice(d.nodes).n}", f"dump {some.n}", "notes"]
         out.append(script)
     return out
+
+
+def promised(r, d):
+    """After a yes: all that was asked for, in the order that takes the most. Calls for a text that is there already and for new ones."""
+    texts = [x for x in d.nodes if x.kind in (TEXT, COMMENT, INSTRUCTION) and x.data]
+    if not texts:
+        return
+    x, more = r.choice(texts), r.randint(1, 12)
+    has, before = len(x.data), len(d.text)
+    yield f"fits {more} 0 {more} {x.n}"
+    for p in dearest(has, more, x.at + has != before, way=True):
+        yield f"text_more {x.n} :{'b' * p}" if p > 0 else f"text :{'c' * -p}"
+    if len(d.text) - before > 2 * has + 4 * more:
+        raise SystemExit(f"FAIL {has} bytes that got {more} more took {len(d.text) - before}")
 
 
 def grown(r, d, words):

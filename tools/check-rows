@@ -97,6 +97,15 @@ def large(what, n, other):
         return f"{n} put, {other} bytes, sound\n"
     if what == "edge":
         return "65535 nodes, 65534 bytes, sound\n65535 bytes, sound, an empty identifier is there\ntrue true\ntrue false\n"
+    if what == "texts":
+        return "20: no\n20: no\n2040: yes, within, sound\n2040: yes, within, sound\n2039: no\n"
+    if what == "attributes":
+        return "20: no\n240: yes, within, sound\n239: no\n"
+    if what == "pieces":
+        return "10: no\n18: yes, within, sound\n17: no\n"
+    if what == "orders":
+        return "".join(f"{h} {m} {str(behind).lower()}: {model.dearest(h, m, behind)} bytes, {model.dearest(h, m, behind, True)} attributes\n"
+                       for h in range(1, n + 1) for m in range(1, other + 1) for behind in (False, True))
     if what == "cut":
         return "within\n"
     if what == "past":
@@ -472,6 +481,11 @@ def main():
     # At the edge of 16 bits, which can be reached.
     for name, what, n in (("grow.fits-at-the-edge", "edge", 0), ("grow.guess-cut", "cut", 1000000), ("grow.past-the-edge.nodes", "past", 1), ("grow.past-the-edge.bytes", "past", 2)):
         table[f"{name}.tiny"] = ("large", "tiny", [what, str(n), "0"], large(what, n, 0))
+    for name, what in (("grow.fits-another-behind.texts", "texts"), ("grow.fits-another-behind.attributes", "attributes"), ("grow.fits-in-pieces", "pieces")):
+        table[f"{name}.tiny"] = ("fits", "tiny", [what], large(what, 0, 0))
+    # Every order and every cut up to 6 places that grow by 8, in all about 80,000 documents for each form.
+    for form in FORMS:
+        table[f"grow.fits-every-order.{form}"] = ("fits", form, ["orders", "6", "8"], large("orders", 6, 8))
     listed = forms.rows(a.tree)
     bad = [f"row {x} is {'not listed' if x in table else 'listed and missing'} in tests/rows.txt"
            for x in sorted((set(table) | {"region.two-widths", "source.skips"}) ^ set(listed))]
@@ -492,7 +506,7 @@ def main():
                 print(f"SKIP {name} {engine}: it is counted on Linux alone. This is no pass")
                 continue
             ran += 1
-            more, wrong = "", build(engine, home, program != "large") if engine in ("native", "release") else ""
+            more, wrong = "", build(engine, home, program not in ("large", "fits")) if engine in ("native", "release") else ""
             if not wrong:
                 if program == "peak":
                     more, wrong = peaks(home, form, a.peaks)

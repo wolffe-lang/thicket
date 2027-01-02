@@ -1,4 +1,5 @@
-# What a document grows by. `~3` is 3 less than the largest place of a form, and `$3` 3 less than the most names that there can be.
+# What a document grows by. `~3` is 3 less than the largest place of a form, `$3` 3 less than the most names that there can be, and `%3` 3 less than a quarter of
+# all places.
 
 [grow.guess]
 guess 10 3 100 200 12
@@ -1322,11 +1323,19 @@ fits 0 0 ~3 2
 = true
 fits 0 0 ~2 2
 = false
-fits 0 0 ~3 1
-= false
-fits 0 0 $4 1
+# It must move, and perhaps again and again: counted are twice what it has and four times what it gets.
+fits 0 0 %2 1
 = true
-fits 0 0 $3 1
+fits 0 0 %1 1
+= false
+# The last one stays only if nothing can come behind it: no text of a new node, and no value of an attribute.
+fits 1 0 %2 2
+= true
+fits 1 0 %1 2
+= false
+fits 0 1 %2 2
+= true
+fits 0 1 %1 2
 = false
 # Nothing is added to it, so it stays.
 fits 1 0 0 1

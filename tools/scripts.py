@@ -10,9 +10,10 @@ IMPOSSIBLE = {"narrow": 2**32 - 1, "wide": 2**63 - 1, "tiny": 2**16 - 1}
 
 
 def edged(calls, impossible):
-    """What is asked about the edge, which each form has somewhere else: `~3` is 3 less than the largest place, and `$3` 3 less than the most names."""
-    last = impossible // 2 + 1
-    return [re.sub(r"([~$])(\d+)", lambda m: str((impossible if m[1] == "~" else last) - int(m[2])), x) if x.startswith("fits ") else x for x in calls]
+    """What is asked about the edge, which each form has somewhere else: `~3` is 3 less than the largest place, `$3` 3 less than the most names, and `%3` 3 less than
+    a quarter of all places."""
+    ends = {"~": impossible, "$": impossible // 2 + 1, "%": (impossible + 1) // 4}
+    return [re.sub(r"([~$%])(\d+)", lambda m: str(ends[m[1]] - int(m[2])), x) if x.startswith("fits ") else x for x in calls]
 
 
 def written(tree):

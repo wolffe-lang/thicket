@@ -1,0 +1,198 @@
+//! Whether `fits` is right about what moves, whatever the order in which things are added.
+//!
+//!     main texts             with places of 16 bits: a text at the end of the document's text, and another that comes behind it before it grows
+//!     main attributes        the same with the attributes of two elements
+//!     main pieces            a text that grows in uneven pieces, and so moves twice
+//!     main orders HAS MORE   for a run of 1 to HAS places that grows by 1 to MORE, others being added as well: the most that the table grew by in any order
+
+use thicket.names
+use thicket.narrow.doc as document
+use thicket.narrow.place
+
+fn sound(d: document.Doc) -> str { if document.check(d).len == 0 then "sound" else "broken" }
+
+fn letters(n: int) -> List[byte] {
+    var out = List[byte]()
+    for _ in 0..n { (mut out).push(97 as byte) }
+    out
+}
+
+/// What was asked for was added: whether the table ended where places do, or before.
+fn within(len: int) -> str { if len <= place.IMPOSSIBLE then "within" else "over the edge" }
+
+/// A text of 1,000 bytes ends the document's text, with `left` bytes to the edge. Asked for are two nodes and 10 bytes.
+fn texts(left: int, old_last: bool) {
+    region page {
+        var d = document.doc(names.no_guess())
+        let src = letters(place.IMPOSSIBLE - left - 1000)
+        let _ = document.text(mut d, src, 0, src.len)
+        let old = document.text(mut d, src, 0, 1000)
+        if document.fits(d, 2, 0, 10, old) {
+            let _ = document.text(mut d, src, 0, 5)
+            if !old_last { document.text_more(mut d, old, src, 0, 2) }
+            let _ = document.text(mut d, src, 0, 3)
+            if old_last { document.text_more(mut d, old, src, 0, 2) }
+            print("{left}: yes, {within(d.text.len)}, {sound(d)}")
+        } else {
+            print("{left}: no")
+        }
+    }
+}
+
+/// An element with 100 attributes ends their table, with room for `left` more. Asked for are two nodes and 10 attributes.
+fn attributes(left: int) {
+    region page {
+        var d = document.doc(names.no_guess())
+        var b = document.builder(d)
+        let v = document.value_of(mut d, mut b, letters(1), 0, 1)
+        for _ in 0..place.IMPOSSIBLE - left - 100 {
+            let e = document.element(mut d, names.P)
+            let _ = document.attribute_put(mut d, mut b, e, 1, v)
+        }
+        let old = document.element(mut d, names.P)
+        for a in 1..101 {
+            let _ = document.attribute_put(mut d, mut b, old, a, v)
+        }
+        if document.fits(d, 2, 10, 0, old) {
+            let e = document.element(mut d, names.P)
+            for a in 1..6 {
+                let _ = document.attribute_put(mut d, mut b, e, a, v)
+            }
+            for a in 101..103 {
+                let _ = document.attribute_put(mut d, mut b, old, a, v)
+            }
+            let f = document.element(mut d, names.P)
+            for a in 1..4 {
+                let _ = document.attribute_put(mut d, mut b, f, a, v)
+            }
+            print("{left}: yes, {within(d.attributes.len)}, {sound(d)}")
+        } else {
+            print("{left}: no")
+        }
+    }
+}
+
+/// A text of 1 byte with another behind it gets 1, 1 and 2 more.
+fn pieces(left: int) {
+    region page {
+        var d = document.doc(names.no_guess())
+        let src = letters(place.IMPOSSIBLE - left - 1)
+        let old = document.text(mut d, src, 0, 1)
+        let _ = document.text(mut d, src, 0, src.len)
+        if document.fits(d, 0, 0, 4, old) {
+            for n in [1, 1, 2] { document.text_more(mut d, old, src, 0, n) }
+            print("{left}: yes, {within(d.text.len)}, {sound(d)}")
+        } else {
+            print("{left}: no")
+        }
+    }
+}
+
+/// How much the document's text grows if `more` bytes are cut where `cuts` has a bit, and each piece goes to the old text, or to a new one if `others` has a bit.
+fn grown_text(has: int, more: int, cuts: int, others: int, behind: bool) -> int {
+    var d = document.doc(names.no_guess())
+    let src = letters(has + more)
+    let old = document.text(mut d, src, 0, has)
+    if behind {
+        let _ = document.text(mut d, src, 0, 1)
+    }
+    let before = d.text.len
+    var from: int = 0
+    var piece: int = 0
+    for i in 1..more + 1 {
+        if i < more && cuts >> i - 1 & 1 == 0 then continue
+        if others >> piece & 1 == 0 {
+            document.text_more(mut d, old, src, from, i)
+        } else {
+            let _ = document.text(mut d, src, from, i)
+        }
+        from = i
+        piece += 1
+    }
+    d.text.len - before
+}
+
+/// The same with attributes, which come one by one.
+fn grown_attributes(has: int, more: int, others: int, behind: bool) -> int {
+    var d = document.doc(names.no_guess())
+    var b = document.builder(d)
+    let v = document.value_of(mut d, mut b, letters(1), 0, 1)
+    let old = document.element(mut d, names.P)
+    for a in 1..has + 1 {
+        let _ = document.attribute_put(mut d, mut b, old, a, v)
+    }
+    if behind {
+        let e = document.element(mut d, names.P)
+        let _ = document.attribute_put(mut d, mut b, e, 1, v)
+    }
+    let before = d.attributes.len
+    for i in 0..more {
+        if others >> i & 1 == 0 {
+            let _ = document.attribute_put(mut d, mut b, old, has + 1 + i, v)
+        } else {
+            let e = document.element(mut d, names.P)
+            let _ = document.attribute_put(mut d, mut b, e, 1, v)
+        }
+    }
+    d.attributes.len - before
+}
+
+fn larger(a: int, b: int) -> int { if a > b then a else b }
+
+fn orders(has: int, more: int) {
+    for h in 1..has + 1 {
+        for m in 1..more + 1 {
+            for behind in [false, true] {
+                var bytes: int = 0
+                var cells: int = 0
+                for cuts in 0..1 << m - 1 {
+                    var pieces: int = 1
+                    for i in 0..m - 1 { pieces += cuts >> i & 1 }
+                    for others in 0..1 << pieces {
+                        region trial {
+                            bytes = larger(bytes, grown_text(h, m, cuts, others, behind))
+                        }
+                    }
+                }
+                for others in 0..1 << m {
+                    region trial {
+                        cells = larger(cells, grown_attributes(h, m, others, behind))
+                    }
+                }
+                let counted = 2 * h + 4 * m
+                let enough = if bytes <= counted && cells <= counted {
+                    ""
+                } else {
+                    ", more than is counted"
+                }
+                print("{h} {m} {behind}: {bytes} bytes, {cells} attributes{enough}")
+            }
+        }
+    }
+}
+
+fn main() -> int {
+    let args = env_args()
+    match args[0] {
+        // 2,040 is twice the old text and four times what is asked for.
+        "texts" => {
+            texts(20, false)
+            texts(20, true)
+            texts(2040, false)
+            texts(2040, true)
+            texts(2039, false)
+        },
+        "attributes" => {
+            attributes(20)
+            attributes(240)
+            attributes(239)
+        },
+        "pieces" => {
+            pieces(10)
+            pieces(18)
+            pieces(17)
+        },
+        _ => orders(args[1].to_int() else 0, args[2].to_int() else 0),
+    }
+    0
+}
